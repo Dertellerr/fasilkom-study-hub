@@ -1,0 +1,22 @@
+{
+    "name": "sso-ui.js",
+    "version": "1.0.0",
+    "description": "Minimal, type-safe Universitas Indonesia SSO client (CAS 1.0, 2.0, 3.0)",
+    "license": "Artistic-2.0",
+    "author": "PIPL Authors",
+    "type": "commonjs",
+    "main": "index.js",
+    "scripts": {
+        "build": "tsup index.ts --format cjs,esm --dts --clean"
+    },
+    "dependencies": {
+        "fast-xml-parser": "^5.11.2"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.6",
+        "@types/node": "^26.6.5",
+        "@typescript/typescript6": "^6.0.2",
+        "tsup": "^9.0.0",
+        "typescript": "^5.9.3"
+    }
+}
