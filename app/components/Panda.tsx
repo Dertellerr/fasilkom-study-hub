@@ -81,11 +81,7 @@ export default function Panda() {
       shapeRendering="crispEdges"
       role="img"
       aria-label="Maskot panda"
-      style={{
-        width: "min(24rem, 60vw, 34vh)",
-        height: "auto",
-        display: "block",
-      }}
+      className="bp-panda"
     >
       {RECTS.map((r, i) => (
         <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />

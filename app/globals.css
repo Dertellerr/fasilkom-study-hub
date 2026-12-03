@@ -13,21 +13,46 @@ body {
   font-family: var(--font-pixel), monospace;
 }
 
+/* ---------- Langit & awan bergerak ---------- */
+.bp-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bp-cloud {
+  position: absolute;
+  left: 0;
+  width: calc(var(--w) * 0.7px);
+  height: auto;
+  animation: bp-drift var(--dur) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+@keyframes bp-drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+/* Konten di atas langit */
+.bp-top,
+.bp-stage {
+  position: relative;
+  z-index: 1;
+}
+
 /* ---------- Bar atas ---------- */
 .bp-top {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 28px 48px 0;
-}
-
-.bp-logo {
-  background: #fff;
-  border: 4px solid #1b1b2f;
-  box-shadow: 5px 5px 0 #1b1b2f;
-  padding: 8px 18px;
-  font-size: 32px;
-  font-weight: 700;
 }
 
 .bp-spacer {
@@ -49,9 +74,36 @@ body {
   background: #ff6a13;
 }
 
+/* Judul homepage: STucil */
+.bp-brand {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: #fff;
+  text-shadow:
+    4px 0 0 #1b1b2f,
+    -4px 0 0 #1b1b2f,
+    0 4px 0 #1b1b2f,
+    0 -4px 0 #1b1b2f,
+    4px 4px 0 #1b1b2f,
+    -4px -4px 0 #1b1b2f,
+    4px -4px 0 #1b1b2f,
+    -4px 4px 0 #1b1b2f,
+    8px 8px 0 #1b1b2f;
+}
+
+/* Tulisan di bawah balon "Halo!" */
+.bp-tagline {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #1b1b2f;
+}
+
 /* ---------- Panggung tengah ---------- */
 .bp-stage {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -74,6 +126,12 @@ body {
   font-size: 22px;
   font-weight: 700;
   text-align: center;
+}
+
+.bp-panda {
+  display: block;
+  width: min(24rem, 60vw, 34vh);
+  height: auto;
 }
 
 .bp-ground {
@@ -130,6 +188,12 @@ body {
   font-weight: 700;
 }
 
+.bp-digit {
+  display: block;
+  width: 25px;
+  height: 35px;
+}
+
 .bp-labels {
   display: flex;
   flex-direction: column;
@@ -161,17 +225,71 @@ body {
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 1;
   height: 40px;
   background: #ff6a13;
   border-top: 4px solid #1b1b2f;
 }
 
-/* ---------- Layar lebar: tombol di ujung-ujung ---------- */
+/* ---------- Desktop: terkunci pas satu layar ----------
+   Semua ukuran memakai satuan --px = 1 piksel desain 1440x900,
+   diskalakan mengikuti sisi layar yang paling sempit.
+   Halaman tidak bisa di-scroll dan tata letaknya tidak bergeser. */
 @media (min-width: 1100px) {
+  .bp-page {
+    --px: min(calc(100vw / 1440), calc(100vh / 900));
+    height: 100vh;
+    min-height: 0;
+  }
+
+  @supports (height: 100dvh) {
+    .bp-page {
+      --px: min(calc(100vw / 1440), calc(100dvh / 900));
+      height: 100dvh;
+    }
+  }
+
+  .bp-cloud {
+    width: calc(var(--w) * var(--px));
+  }
+
+  .bp-top {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    gap: calc(12 * var(--px));
+    padding: calc(28 * var(--px)) calc(48 * var(--px)) 0;
+  }
+
+  .bp-small {
+    border-width: calc(4 * var(--px));
+    box-shadow: calc(4 * var(--px)) calc(4 * var(--px)) 0 #1b1b2f;
+    padding: calc(10 * var(--px)) calc(16 * var(--px));
+    font-size: calc(18 * var(--px));
+  }
+
+  .bp-brand {
+    --o: calc(5 * var(--px));
+    font-size: calc(80 * var(--px));
+    letter-spacing: calc(3 * var(--px));
+    text-shadow:
+      var(--o) 0 0 #1b1b2f,
+      calc(-1 * var(--o)) 0 0 #1b1b2f,
+      0 var(--o) 0 #1b1b2f,
+      0 calc(-1 * var(--o)) 0 #1b1b2f,
+      var(--o) var(--o) 0 #1b1b2f,
+      calc(-1 * var(--o)) calc(-1 * var(--o)) 0 #1b1b2f,
+      var(--o) calc(-1 * var(--o)) 0 #1b1b2f,
+      calc(-1 * var(--o)) var(--o) 0 #1b1b2f,
+      calc(2 * var(--o)) calc(2 * var(--o)) 0 #1b1b2f;
+  }
+
   .bp-stage {
+    position: absolute;
+    inset: 0;
     display: block;
-    height: calc(100vh - 90px);
-    min-height: 640px;
     padding: 0;
   }
 
@@ -179,34 +297,109 @@ body {
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -56%);
+    gap: calc(14 * var(--px));
+    transform: translate(-50%, -53%);
+  }
+
+  .bp-bubble {
+    border-width: calc(4 * var(--px));
+    box-shadow: calc(5 * var(--px)) calc(5 * var(--px)) 0 #1b1b2f;
+    padding: calc(12 * var(--px)) calc(18 * var(--px));
+    font-size: calc(22 * var(--px));
+  }
+
+  .bp-tagline {
+    font-size: calc(22 * var(--px));
+  }
+
+  .bp-panda {
+    width: calc(280 * var(--px));
+  }
+
+  .bp-ground {
+    width: calc(320 * var(--px));
+    height: calc(24 * var(--px));
   }
 
   .bp-menu {
     position: absolute;
-    width: 300px;
+    gap: calc(14 * var(--px));
+    width: calc(300 * var(--px));
+    max-width: none;
+    height: calc(120 * var(--px));
+    padding: calc(16 * var(--px));
+    border-width: calc(4 * var(--px));
+    box-shadow: calc(6 * var(--px)) calc(6 * var(--px)) 0 #1b1b2f;
+  }
+
+  .bp-menu:hover {
+    transform: translate(calc(-2 * var(--px)), calc(-2 * var(--px)));
+    box-shadow: calc(8 * var(--px)) calc(8 * var(--px)) 0 #1b1b2f;
+  }
+
+  .bp-menu:active {
+    transform: translate(calc(6 * var(--px)), calc(6 * var(--px)));
+    box-shadow: 0 0 0 #1b1b2f;
+  }
+
+  .bp-badge {
+    width: calc(52 * var(--px));
+    height: calc(52 * var(--px));
+  }
+
+  /* Ukuran satu "piksel" angka dibulatkan ke piksel layar
+     supaya semua kotaknya sama besar dan angka tetap tajam. */
+  .bp-digit {
+    --dot: calc(5 * var(--px));
+    width: calc(var(--dot) * 5);
+    height: calc(var(--dot) * 7);
+  }
+
+  @supports (width: round(nearest, 1px, 1px)) {
+    .bp-digit {
+      --dot: max(3px, round(nearest, calc(5 * var(--px)), 1px));
+    }
+  }
+
+  .bp-title {
+    font-size: calc(20 * var(--px));
+  }
+
+  .bp-sub {
+    font-size: calc(16 * var(--px));
+  }
+
+  .bp-lock {
+    top: calc(6 * var(--px));
+    right: calc(8 * var(--px));
+    font-size: calc(18 * var(--px));
   }
 
   .bp-tl {
-    top: 16px;
-    left: 48px;
+    top: calc(110 * var(--px));
+    left: calc(48 * var(--px));
   }
   .bp-tr {
-    top: 16px;
-    right: 48px;
+    top: calc(110 * var(--px));
+    right: calc(48 * var(--px));
   }
   .bp-bl {
-    bottom: 56px;
-    left: 48px;
+    bottom: calc(60 * var(--px));
+    left: calc(48 * var(--px));
   }
   .bp-br {
-    bottom: 56px;
-    right: 48px;
+    bottom: calc(60 * var(--px));
+    right: calc(48 * var(--px));
   }
   .bp-bc {
-    bottom: 56px;
+    bottom: calc(60 * var(--px));
     left: 50%;
-    margin-left: -150px;
+    margin-left: calc(-150 * var(--px));
+  }
+
+  .bp-grass {
+    height: calc(40 * var(--px));
+    border-top-width: calc(4 * var(--px));
   }
 }
 
@@ -217,13 +410,23 @@ body {
     padding: 20px 16px 0;
   }
 
-  .bp-logo {
-    font-size: 24px;
+  .bp-brand {
+    font-size: 44px;
+  }
+
+  .bp-tagline {
+    font-size: 18px;
   }
 }
 
+/* Hormati pengguna yang mematikan animasi: awan diam di tempat. */
 @media (prefers-reduced-motion: reduce) {
   .bp-menu {
     transition: none;
+  }
+
+  .bp-cloud {
+    left: var(--x);
+    animation: none;
   }
 }

@@ -8,7 +8,7 @@ const pixel = Pixelify_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "BELAJAR.PANDA",
+  title: "STucil",
   description: "Website belajar untuk mahasiswa Fasilkom UI",
 };
 
