@@ -1,26 +1,229 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+body {
+  margin: 0;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.bp-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #ffcb8e;
+  color: #1b1b2f;
+  font-family: var(--font-pixel), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ---------- Bar atas ---------- */
+.bp-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 48px 0;
+}
+
+.bp-logo {
+  background: #fff;
+  border: 4px solid #1b1b2f;
+  box-shadow: 5px 5px 0 #1b1b2f;
+  padding: 8px 18px;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.bp-spacer {
+  flex: 1;
+}
+
+.bp-small {
+  background: #fff4d6;
+  border: 4px solid #1b1b2f;
+  box-shadow: 4px 4px 0 #1b1b2f;
+  padding: 10px 16px;
+  font-size: 18px;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+}
+
+.bp-hot {
+  background: #ff6a13;
+}
+
+/* ---------- Panggung tengah ---------- */
+.bp-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 16px 96px;
+}
+
+.bp-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.bp-bubble {
+  background: #fff;
+  border: 4px solid #1b1b2f;
+  box-shadow: 5px 5px 0 #1b1b2f;
+  padding: 12px 18px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bp-ground {
+  width: min(21rem, 55vw);
+  height: 24px;
+  background: rgba(27, 27, 47, 0.15);
+}
+
+/* ---------- Tombol menu ---------- */
+.bp-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 300px;
+  height: 120px;
+  padding: 16px;
+  border: 4px solid #1b1b2f;
+  box-shadow: 6px 6px 0 #1b1b2f;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+.bp-menu:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 #1b1b2f;
+}
+
+.bp-menu:active {
+  transform: translate(6px, 6px);
+  box-shadow: 0 0 0 #1b1b2f;
+}
+
+.bp-menu:focus-visible,
+.bp-small:focus-visible {
+  outline: 4px solid #1b1b2f;
+  outline-offset: 4px;
+}
+
+.bp-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: #1b1b2f;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.bp-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bp-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bp-sub {
+  font-size: 16px;
+  color: #3a3a58;
+}
+
+.bp-lock {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 18px;
+}
+
+/* ---------- Rumput ---------- */
+.bp-grass {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40px;
+  background: #ff6a13;
+  border-top: 4px solid #1b1b2f;
+}
+
+/* ---------- Layar lebar: tombol di ujung-ujung ---------- */
+@media (min-width: 1100px) {
+  .bp-stage {
+    display: block;
+    height: calc(100vh - 90px);
+    min-height: 640px;
+    padding: 0;
+  }
+
+  .bp-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -56%);
+  }
+
+  .bp-menu {
+    position: absolute;
+    width: 300px;
+  }
+
+  .bp-tl {
+    top: 16px;
+    left: 48px;
+  }
+  .bp-tr {
+    top: 16px;
+    right: 48px;
+  }
+  .bp-bl {
+    bottom: 56px;
+    left: 48px;
+  }
+  .bp-br {
+    bottom: 56px;
+    right: 48px;
+  }
+  .bp-bc {
+    bottom: 56px;
+    left: 50%;
+    margin-left: -150px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ---------- Layar kecil: susun ke bawah ---------- */
+@media (max-width: 640px) {
+  .bp-top {
+    flex-wrap: wrap;
+    padding: 20px 16px 0;
+  }
+
+  .bp-logo {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-menu {
+    transition: none;
+  }
 }
