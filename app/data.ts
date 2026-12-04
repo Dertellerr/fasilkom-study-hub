@@ -179,42 +179,50 @@ export const GYM_STATS = [
 
 export const GYM_SETS = [
   {
+    slug: "integral",
     matkul: "kalkulus1",
     title: "Latihan UTS: Integral",
     sub: "20 soal · 45 menit",
     level: "MEDIUM",
   },
   {
+    slug: "register-counter",
     matkul: "psd",
     title: "Quiz Register & Counter",
     sub: "15 soal · 30 menit",
     level: "MUDAH",
   },
   {
+    slug: "rekursi",
     matkul: "ddp1",
     title: "Try Out Rekursi",
     sub: "25 soal · 60 menit",
     level: "SULIT",
   },
   {
+    slug: "logika",
     matkul: "matdis1",
     title: "Latihan Logika",
     sub: "10 soal · 20 menit",
     level: "MUDAH",
   },
   {
+    slug: "matriks",
     matkul: "aljabar",
     title: "Matriks & Determinan",
     sub: "20 soal · 40 menit",
     level: "MEDIUM",
   },
   {
+    slug: "kinematika",
     matkul: "fisika",
     title: "Kinematika",
     sub: "15 soal · 30 menit",
     level: "MEDIUM",
   },
 ] satisfies {
+  /** Dipakai di alamat halaman latihan: /gym/<slug> */
+  slug: string;
   matkul: MatkulId;
   title: string;
   sub: string;
