@@ -24,7 +24,7 @@ const SPRITE = [
 const COLOR: Record<string, string> = {
   K: "#1B1B2F",
   W: "#FFFFFF",
-  P: "#FF8FB1",
+  P: "#FFC099",
 };
 
 // Gabungkan kotak yang berwarna sama dalam satu baris supaya ringan.
@@ -47,7 +47,7 @@ const RECTS = SPRITE.flatMap((row, y) => {
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
-export default function Panda() {
+export default function Panda({ className = "bp-panda" }: { className?: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ dx: 0, dy: 0 });
 
@@ -81,7 +81,7 @@ export default function Panda() {
       shapeRendering="crispEdges"
       role="img"
       aria-label="Maskot panda"
-      className="bp-panda"
+      className={className}
     >
       {RECTS.map((r, i) => (
         <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />

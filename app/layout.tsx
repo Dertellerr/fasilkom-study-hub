@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { Pixelify_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const pixel = Pixelify_Sans({
+// Pixelify Sans disimpan di proyek (lisensi OFL, lihat app/fonts/OFL.txt)
+// supaya tidak bergantung pada koneksi ke Google Fonts.
+const pixel = localFont({
+  src: "./fonts/PixelifySans-Variable.ttf",
+  weight: "400 700",
   variable: "--font-pixel",
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {

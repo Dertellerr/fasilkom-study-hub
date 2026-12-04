@@ -1,10 +1,9 @@
 import Link from "next/link";
+import { LOGGED_IN, target } from "./auth";
 import Panda from "./components/Panda";
 import PixelDigit from "./components/PixelDigit";
 import Sky from "./components/Sky";
-
-// Nanti diganti dengan status login yang asli.
-const LOGGED_IN = false;
+import { COLOR } from "./data";
 
 type Item = {
   n: number;
@@ -23,32 +22,32 @@ const MENU: Item[] = [
     sub: "Perpus · Kating",
     href: "/source",
     pos: "tl",
-    color: "#FFD23F",
+    color: COLOR.apricot,
   },
   {
     n: 2,
     title: "MATERI DOSEN / ASDOS",
-    sub: "Slide · Rekaman · Latsol",
+    sub: "Slide · rekaman · latsol",
     href: "/materi",
     pos: "tr",
-    color: "#5BC0EB",
+    color: COLOR.orange,
     locked: true,
   },
   {
     n: 3,
     title: "SOAL / GYM",
-    sub: "Latihan & Try Out",
+    sub: "Latihan & try out",
     href: "/gym",
     pos: "bl",
-    color: "#FF8FB1",
+    color: COLOR.peach,
   },
   {
     n: 4,
     title: "TUGAS",
-    sub: "Deadline & Progres",
+    sub: "Deadline & progres",
     href: "/tugas",
     pos: "br",
-    color: "#FF6A13",
+    color: COLOR.hot,
     locked: true,
   },
   {
@@ -57,17 +56,9 @@ const MENU: Item[] = [
     sub: "Question · Paham · Loss",
     href: "/catatan",
     pos: "bc",
-    color: "#FF9F1C",
+    color: COLOR.tangerine,
   },
 ];
-
-// Menu terkunci: kalau belum login, arahkan ke halaman login
-// dan ingat tujuan awalnya supaya bisa kembali setelah masuk.
-function target(href: string, locked?: boolean) {
-  return locked && !LOGGED_IN
-    ? `/login?returnTo=${encodeURIComponent(href)}`
-    : href;
-}
 
 export default function Home() {
   return (
@@ -75,6 +66,7 @@ export default function Home() {
       <Sky />
 
       <header className="bp-top">
+        <h1 className="bp-logo">BELAJAR.PANDA</h1>
         <div className="bp-spacer" />
         <Link href={target("/kalender", true)} className="bp-small">
           KALENDER
@@ -86,9 +78,7 @@ export default function Home() {
 
       <section className="bp-stage">
         <div className="bp-center">
-          <h1 className="bp-brand">STucil</h1>
           <div className="bp-bubble">Halo! Mau belajar apa hari ini?</div>
-          <p className="bp-tagline">Belajar sama panda</p>
           <Panda />
           <div className="bp-ground" />
         </div>

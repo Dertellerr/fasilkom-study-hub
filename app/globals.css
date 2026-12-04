@@ -1,14 +1,31 @@
 @import "tailwindcss";
 
+/* Warna dasar dari desain Figma */
+:root {
+  --ink: #1b1b2f;
+  --cream: #fff0e0;
+  --paper: #fff5eb;
+  --muted: #4a4a68;
+  --muted-2: #3a3a58;
+  --peach: #ffc099;
+  --apricot: #ffb45c;
+  --orange: #ffa15a;
+  --tangerine: #ff9440;
+  --hot: #ff6a13;
+}
+
 body {
   margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-pixel), monospace;
 }
 
 .bp-page {
   position: relative;
   min-height: 100vh;
   overflow: hidden;
-  background: #ffcb8e;
+  background: var(--cream);
   color: #1b1b2f;
   font-family: var(--font-pixel), monospace;
 }
@@ -60,7 +77,7 @@ body {
 }
 
 .bp-small {
-  background: #fff4d6;
+  background: var(--paper);
   border: 4px solid #1b1b2f;
   box-shadow: 4px 4px 0 #1b1b2f;
   padding: 10px 16px;
@@ -74,32 +91,17 @@ body {
   background: #ff6a13;
 }
 
-/* Judul homepage: STucil */
-.bp-brand {
+/* Logo BELAJAR.PANDA di pojok kiri atas */
+.bp-logo {
   margin: 0;
-  font-size: 56px;
+  background: #fff;
+  border: 4px solid #1b1b2f;
+  box-shadow: 5px 5px 0 #1b1b2f;
+  padding: 8px 18px;
+  font-size: 32px;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: 2px;
-  color: #fff;
-  text-shadow:
-    4px 0 0 #1b1b2f,
-    -4px 0 0 #1b1b2f,
-    0 4px 0 #1b1b2f,
-    0 -4px 0 #1b1b2f,
-    4px 4px 0 #1b1b2f,
-    -4px -4px 0 #1b1b2f,
-    4px -4px 0 #1b1b2f,
-    -4px 4px 0 #1b1b2f,
-    8px 8px 0 #1b1b2f;
-}
-
-/* Tulisan di bawah balon "Halo!" */
-.bp-tagline {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: #1b1b2f;
+  line-height: normal;
+  white-space: nowrap;
 }
 
 /* ---------- Panggung tengah ---------- */
@@ -137,6 +139,7 @@ body {
 .bp-ground {
   width: min(21rem, 55vw);
   height: 24px;
+  margin-top: -14px;
   background: rgba(27, 27, 47, 0.15);
 }
 
@@ -226,9 +229,10 @@ body {
   bottom: 0;
   left: 0;
   z-index: 1;
+  box-sizing: border-box;
   height: 40px;
-  background: #ff6a13;
-  border-top: 4px solid #1b1b2f;
+  background: var(--tangerine);
+  border: 4px solid #1b1b2f;
 }
 
 /* ---------- Desktop: terkunci pas satu layar ----------
@@ -270,20 +274,11 @@ body {
     font-size: calc(18 * var(--px));
   }
 
-  .bp-brand {
-    --o: calc(5 * var(--px));
-    font-size: calc(80 * var(--px));
-    letter-spacing: calc(3 * var(--px));
-    text-shadow:
-      var(--o) 0 0 #1b1b2f,
-      calc(-1 * var(--o)) 0 0 #1b1b2f,
-      0 var(--o) 0 #1b1b2f,
-      0 calc(-1 * var(--o)) 0 #1b1b2f,
-      var(--o) var(--o) 0 #1b1b2f,
-      calc(-1 * var(--o)) calc(-1 * var(--o)) 0 #1b1b2f,
-      var(--o) calc(-1 * var(--o)) 0 #1b1b2f,
-      calc(-1 * var(--o)) var(--o) 0 #1b1b2f,
-      calc(2 * var(--o)) calc(2 * var(--o)) 0 #1b1b2f;
+  .bp-logo {
+    border-width: calc(4 * var(--px));
+    box-shadow: calc(5 * var(--px)) calc(5 * var(--px)) 0 #1b1b2f;
+    padding: calc(8 * var(--px)) calc(18 * var(--px));
+    font-size: calc(32 * var(--px));
   }
 
   .bp-stage {
@@ -295,10 +290,11 @@ body {
 
   .bp-center {
     position: absolute;
-    top: 50%;
+    /* Di Figma balon mulai y=215 dari tinggi 900 (pusat = 450). */
+    top: calc(50% - 235 * var(--px));
     left: 50%;
-    gap: calc(14 * var(--px));
-    transform: translate(-50%, -53%);
+    gap: calc(17 * var(--px));
+    transform: translateX(-50%);
   }
 
   .bp-bubble {
@@ -308,17 +304,14 @@ body {
     font-size: calc(22 * var(--px));
   }
 
-  .bp-tagline {
-    font-size: calc(22 * var(--px));
-  }
-
   .bp-panda {
-    width: calc(280 * var(--px));
+    width: calc(384 * var(--px));
   }
 
   .bp-ground {
-    width: calc(320 * var(--px));
+    width: calc(336 * var(--px));
     height: calc(24 * var(--px));
+    margin-top: calc(-15 * var(--px));
   }
 
   .bp-menu {
@@ -376,30 +369,30 @@ body {
   }
 
   .bp-tl {
-    top: calc(110 * var(--px));
+    top: calc(130 * var(--px));
     left: calc(48 * var(--px));
   }
   .bp-tr {
-    top: calc(110 * var(--px));
+    top: calc(130 * var(--px));
     right: calc(48 * var(--px));
   }
   .bp-bl {
-    bottom: calc(60 * var(--px));
+    bottom: calc(48 * var(--px));
     left: calc(48 * var(--px));
   }
   .bp-br {
-    bottom: calc(60 * var(--px));
+    bottom: calc(48 * var(--px));
     right: calc(48 * var(--px));
   }
   .bp-bc {
-    bottom: calc(60 * var(--px));
+    bottom: calc(48 * var(--px));
     left: 50%;
     margin-left: calc(-150 * var(--px));
   }
 
   .bp-grass {
     height: calc(40 * var(--px));
-    border-top-width: calc(4 * var(--px));
+    border-width: calc(4 * var(--px));
   }
 }
 
@@ -410,12 +403,9 @@ body {
     padding: 20px 16px 0;
   }
 
-  .bp-brand {
-    font-size: 44px;
-  }
-
-  .bp-tagline {
-    font-size: 18px;
+  .bp-logo {
+    padding: 6px 12px;
+    font-size: 22px;
   }
 }
 
@@ -428,5 +418,452 @@ body {
   .bp-cloud {
     left: var(--x);
     animation: none;
+  }
+}
+/* =========================================================
+   Halaman fitur (Source, Materi, Gym, Tugas, Catatan,
+   Kalender, Login). Ukuran mengikuti Figma 1440x900:
+   konten selebar 1344px dengan tepi 48px.
+   ========================================================= */
+.sp-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+@supports (min-height: 100dvh) {
+  .sp-page {
+    min-height: 100dvh;
+  }
+}
+
+.sp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px 48px 0;
+}
+
+.sp-spacer {
+  flex: 1;
+}
+
+.sp-title {
+  margin: 0;
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 6px 20px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.sp-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 40px 48px 48px;
+}
+
+.sp-grass {
+  flex: none;
+  box-sizing: border-box;
+  height: 40px;
+  margin-top: auto;
+  background: var(--tangerine);
+  border: 4px solid var(--ink);
+}
+
+/* ---------- Tombol ---------- */
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 10px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: normal;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+.sp-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.sp-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.sp-btn-lg {
+  font-size: 20px;
+}
+
+.sp-btn-sm {
+  font-size: 16px;
+}
+
+.sp-paper {
+  background: var(--paper);
+}
+.sp-white {
+  background: #fff;
+}
+.sp-hot {
+  background: var(--hot);
+}
+.sp-tangerine {
+  background: var(--tangerine);
+}
+
+/* ---------- Chip ---------- */
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: fit-content;
+  border: 3px solid var(--ink);
+  padding: 5px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.sp-chip.sp-white {
+  background: #fff;
+}
+
+.sp-fs13 {
+  font-size: 13px;
+}
+.sp-fs14 {
+  font-size: 14px;
+}
+.sp-fs16 {
+  font-size: 16px;
+}
+.sp-fs18 {
+  font-size: 18px;
+}
+.sp-fs20 {
+  font-size: 20px;
+}
+.sp-fs22 {
+  font-size: 22px;
+}
+
+.sp-chip-btn,
+.sp-select {
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+
+.sp-chip-btn:hover,
+.sp-select:hover {
+  transform: translate(-1px, -1px);
+}
+
+.sp-select {
+  appearance: none;
+  background: #fff;
+  border-radius: 0;
+}
+
+.sp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sp-btn:focus-visible,
+.sp-chip-btn:focus-visible,
+.sp-select:focus-visible,
+.sp-input:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---------- Tata letak ---------- */
+.sp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.sp-row-tight {
+  gap: 12px;
+}
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+}
+
+.sp-cols5 {
+  --cols: 5;
+  gap: 16px;
+}
+
+.sp-cols4 {
+  --cols: 4;
+}
+
+.sp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- Kartu ---------- */
+.sp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 16px;
+  background: #fff;
+}
+
+.sp-card-paper {
+  background: var(--paper);
+}
+
+.sp-card-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.sp-card-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+/* Materi: panel per matkul */
+.sp-panel {
+  gap: 12px;
+}
+
+.sp-panel-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.sp-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+}
+
+/* Catatan: papan per kategori */
+.sp-board {
+  gap: 12px;
+  align-items: stretch;
+}
+
+.sp-board > .sp-btn {
+  align-self: flex-start;
+}
+
+.sp-note {
+  margin: 0;
+  border: 3px solid var(--ink);
+  padding: 10px 12px;
+  background: #fff;
+  font-size: 17px;
+  line-height: normal;
+}
+
+/* Kalender: rentang tanggal minggu yang dipilih */
+.sp-week {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+/* ---------- Login ---------- */
+.sp-login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 70px 16px 48px;
+}
+
+.sp-login-back {
+  position: absolute;
+  top: 28px;
+  left: 48px;
+}
+
+.sp-login-panda {
+  display: block;
+  width: 224px;
+  height: auto;
+}
+
+.sp-login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  border: 4px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 28px 32px;
+  background: #fff;
+}
+
+.sp-login-card h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.sp-label {
+  color: var(--muted-2);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sp-input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  padding: 12px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+}
+
+.sp-input::placeholder {
+  color: #8a8aa3;
+}
+
+.sp-login-card .sp-btn {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 24px;
+}
+
+.sp-hint {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 15px;
+}
+
+.sp-error {
+  margin: 0;
+  color: #b3261e;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* ---------- Layar lebih kecil ---------- */
+@media (max-width: 1200px) {
+  .sp-cols5 {
+    --cols: 3;
+  }
+  .sp-cols4 {
+    --cols: 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .sp-grid {
+    --cols: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .sp-top {
+    padding: 20px 16px 0;
+  }
+
+  .sp-title {
+    font-size: 26px;
+  }
+
+  .sp-content {
+    padding: 28px 16px 40px;
+  }
+
+  .sp-grid,
+  .sp-cols4,
+  .sp-cols5 {
+    --cols: 1;
+  }
+
+  .sp-login-back {
+    left: 16px;
+    top: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-btn,
+  .sp-chip-btn,
+  .sp-select {
+    transition: none;
   }
 }
