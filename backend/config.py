@@ -1,0 +1,105 @@
+"""Konfigurasi backend STucil.
+
+Semua nilai dibaca dari environment variable. Untuk pengembangan lokal,
+salin `backend/.env.example` menjadi `backend/.env` lalu sesuaikan.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import AliasChoices, Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_DEV_SECRET = "dev-only-change-me-before-deploying-32chars"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "backend/.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    environment: str = "development"
+
+    # Default CAS supaya aplikasi tidak pernah menerima login apa pun tanpa
+    # memeriksa akun SSO UI. Mock harus diaktifkan eksplisit dan tidak pernah
+    # dipakai saat ENVIRONMENT=production.
+    # `NEXT_PUBLIC_AUTH_MODE` sengaja didukung sebagai alias supaya mode
+    # frontend dan backend bisa memakai satu nilai yang sama.
+    auth_mode: Literal["mock", "cas"] = Field(
+        default="cas",
+        validation_alias=AliasChoices("AUTH_MODE", "NEXT_PUBLIC_AUTH_MODE"),
+    )
+
+    session_secret: str = Field(
+        default=DEFAULT_DEV_SECRET,
+        validation_alias=AliasChoices("SESSION_SECRET", "AUTH_SECRET"),
+    )
+    session_ttl_seconds: int = Field(default=60 * 60 * 12, ge=60)
+    cookie_name: str = "stucil_session"
+    cookie_secure: bool | None = None
+
+    public_app_url: str = "http://localhost:3000"
+
+    cas_url: str = "https://sso.ui.ac.id/cas2"
+    cas_version: Literal["1.0", "2.0", "3.0"] = "2.0"
+    cas_service_url: str | None = None
+    cas_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # true memaksa SSO UI menampilkan form login ulang (berguna saat menguji
+    # bahwa autentikasi benar-benar diperiksa).
+    cas_renew: bool = False
+
+    cors_origins: str = "http://localhost:3000"
+
+    @field_validator("public_app_url", "cas_url")
+    @classmethod
+    def strip_trailing_slash(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+    @field_validator("auth_mode", mode="before")
+    @classmethod
+    def normalize_mode(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
+
+    @property
+    def secure_cookie(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.public_app_url.startswith("https://")
+
+    @property
+    def effective_cas_service_url(self) -> str:
+        return self.cas_service_url or f"{self.public_app_url}/api/auth/cas/callback"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        origins = [item.strip().rstrip("/") for item in self.cors_origins.split(",")]
+        origins = [origin for origin in origins if origin]
+        public_origin = self.public_app_url.rstrip("/")
+        if public_origin and public_origin not in origins:
+            origins.append(public_origin)
+        return origins
+
+    def validate_runtime(self) -> None:
+        """Cegah deployment produksi memakai secret contoh."""
+        if not self.is_production:
+            return
+
+        if self.session_secret == DEFAULT_DEV_SECRET:
+            raise RuntimeError(
+                "SESSION_SECRET wajib diganti dengan nilai acak sebelum deploy produksi."
+            )
+
+        if len(self.session_secret) < 32:
+            raise RuntimeError("SESSION_SECRET minimal 32 karakter untuk produksi.")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

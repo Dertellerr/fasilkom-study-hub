@@ -1,6 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { target } from "../auth";
+import Link from "next/link";
+import AuthStatus from "./AuthStatus";
+import LockedLink from "./LockedLink";
 
 // Kerangka halaman fitur: bar atas (kembali, judul, kalender, masuk),
 // isi halaman, lalu "rumput" oranye di bagian bawah.
@@ -23,12 +24,10 @@ export default function SubPage({
           {title}
         </h1>
         <div className="sp-spacer" />
-        <Link href={target("/kalender", true)} className="sp-btn sp-white">
+        <LockedLink href="/kalender" className="sp-btn sp-white">
           KALENDER
-        </Link>
-        <Link href="/login" className="sp-btn sp-hot">
-          MASUK
-        </Link>
+        </LockedLink>
+        <AuthStatus variant="sub" />
       </header>
 
       <div className="sp-content">{children}</div>

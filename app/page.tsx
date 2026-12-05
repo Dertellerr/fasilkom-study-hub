@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { LOGGED_IN, target } from "./auth";
+import AuthStatus from "./components/AuthStatus";
+import LockedLink from "./components/LockedLink";
+import LockIcon from "./components/LockIcon";
 import Panda from "./components/Panda";
 import PixelDigit from "./components/PixelDigit";
 import Sky from "./components/Sky";
@@ -68,12 +69,10 @@ export default function Home() {
       <header className="bp-top">
         <h1 className="bp-logo">BELAJAR.PANDA</h1>
         <div className="bp-spacer" />
-        <Link href={target("/kalender", true)} className="bp-small">
+        <LockedLink href="/kalender" className="bp-small">
           KALENDER
-        </Link>
-        <Link href="/login" className="bp-small bp-hot">
-          MASUK
-        </Link>
+        </LockedLink>
+        <AuthStatus variant="home" />
       </header>
 
       <section className="bp-stage">
@@ -84,9 +83,10 @@ export default function Home() {
         </div>
 
         {MENU.map((m) => (
-          <Link
+          <LockedLink
             key={m.n}
-            href={target(m.href, m.locked)}
+            href={m.href}
+            locked={Boolean(m.locked)}
             className={`bp-menu bp-${m.pos}`}
             style={{ background: m.color }}
           >
@@ -98,12 +98,8 @@ export default function Home() {
               <span className="bp-title">{m.title}</span>
               <span className="bp-sub">{m.sub}</span>
             </span>
-            {m.locked && !LOGGED_IN && (
-              <span className="bp-lock" role="img" aria-label="Perlu login">
-                🔒
-              </span>
-            )}
-          </Link>
+            {m.locked && <LockIcon />}
+          </LockedLink>
         ))}
       </section>
 
