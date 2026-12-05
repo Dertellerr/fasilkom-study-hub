@@ -1,0 +1,408 @@
+/* ===== Warna & dasar ===== */
+.root {
+  --bg: #ffcb8e;
+  --ink: #1e1b2e;
+  --cream: #fff4dc;
+  --putih: #fffdf7;
+  --kuning: #ffd23f;
+  --oranye: #ff6a13;
+  --pink: #f7a1c4;
+  --hijau: #5cc46b;
+  --merah: #f0605d;
+  --abu: #d8d2c4;
+
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 20px 24px 40px;
+  box-sizing: border-box;
+}
+
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: border-box;
+}
+
+.kotak {
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--putih);
+}
+
+/* ===== Tombol ===== */
+.tombol {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  padding: 8px 14px;
+  border: 3px solid var(--ink);
+  background: var(--putih);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.tombol:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.tombol:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.tombol:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tombolUtama {
+  background: var(--oranye);
+  color: var(--putih);
+}
+
+/* ===== Header ===== */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.headerKiri,
+.headerKanan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.judul {
+  margin: 0;
+  background: var(--pink);
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 14px;
+}
+
+.lencana {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ===== Layout ===== */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+
+.kolomUtama,
+.kolomSamping {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 820px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== Progres ===== */
+.barisProgres {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.chipSoal {
+  background: var(--kuning);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.bar {
+  flex: 1;
+  height: 16px;
+  border: 3px solid var(--ink);
+  background: var(--cream);
+}
+
+.barIsi {
+  height: 100%;
+  background: var(--oranye);
+  transition: width 0.3s steps(6);
+}
+
+/* ===== Kartu soal ===== */
+.kartuSoal {
+  padding: 16px 18px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  border: 2px solid var(--ink);
+  background: var(--cream);
+  padding: 2px 8px;
+}
+
+.tagKesulitan {
+  background: var(--kuning);
+}
+
+.pertanyaan {
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* ===== Opsi jawaban ===== */
+.daftarOpsi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opsi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  background: var(--putih);
+  box-shadow: 4px 4px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.opsi:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.opsi:disabled {
+  cursor: default;
+}
+
+.opsiDipilih {
+  background: var(--kuning);
+}
+
+.opsiBenar {
+  background: var(--hijau);
+}
+
+.opsiSalah {
+  background: var(--merah);
+}
+
+.huruf {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--putih);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.teksOpsi {
+  flex: 1;
+}
+
+.labelOpsi {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  border: 2px solid var(--ink);
+  background: var(--putih);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* ===== Pembahasan ===== */
+.pembahasan {
+  background: var(--cream);
+  padding: 14px 18px;
+}
+
+.pembahasanJudul {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.pembahasan p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* ===== Aksi bawah ===== */
+.aksi {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.aksiKiri {
+  display: flex;
+  gap: 12px;
+}
+
+/* ===== Panel daftar soal ===== */
+.panel {
+  padding: 14px;
+}
+
+.panelJudul {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.nomor {
+  aspect-ratio: 1;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  background: var(--putih);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+
+.nomor:hover {
+  transform: translate(-1px, -1px);
+}
+
+.nomorAktif {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.bgHijau {
+  background: var(--hijau);
+}
+
+.bgMerah {
+  background: var(--merah);
+}
+
+.bgKuning {
+  background: var(--kuning);
+}
+
+.bgAbu {
+  background: var(--abu);
+}
+
+/* ===== Maskot ===== */
+.maskot {
+  background: var(--cream);
+  padding: 18px 14px;
+  text-align: center;
+}
+
+.panda {
+  width: 96px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.pesan {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* ===== Ringkasan akhir ===== */
+.ringkasan {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 28px;
+  text-align: center;
+}
+
+.ringkasanJudul {
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.nilai {
+  font-size: 64px;
+  font-weight: 700;
+  margin: 8px 0 16px;
+}
+
+.statistik {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.kotakKecil {
+  border: 3px solid var(--ink);
+  padding: 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.kotakKecil b {
+  display: block;
+  font-size: 22px;
+}
+
+.aksiRingkasan {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}

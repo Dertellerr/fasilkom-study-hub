@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import SubPage from "../components/SubPage";
 import { COLOR, GYM_SETS, GYM_STATS, matkulLabel } from "../data";
 
@@ -29,13 +30,13 @@ export default function GymPage() {
             <h2 className="sp-card-title">{g.title}</h2>
             <p className="sp-card-sub">{g.sub}</p>
             <span className="sp-chip sp-fs14">{g.level}</span>
-            <button
-              type="button"
+            <Link
+              href={`/gym/${g.slug}`}
               className="sp-btn sp-tangerine"
-              title="Segera hadir"
+              aria-label={`Mulai ${g.title}`}
             >
               MULAI &gt;
-            </button>
+            </Link>
           </article>
         ))}
       </div>
