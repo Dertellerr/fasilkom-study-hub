@@ -3,7 +3,9 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.config import DEFAULT_DEV_SECRET, get_settings
 from backend.routers import auth_router, health_router
@@ -53,6 +55,28 @@ async def security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
 
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    """Kembalikan error validasi tanpa menggemakan input mentah.
+
+    FastAPI secara default menyertakan `input` di setiap error. Untuk request
+    login, nilai itu bisa berisi password, jadi bagian tersebut dibuang.
+    """
+
+    errors = [
+        {
+            "type": error.get("type", "value_error"),
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Input tidak valid."),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/")

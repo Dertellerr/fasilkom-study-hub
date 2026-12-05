@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -10,6 +11,7 @@ from backend.schemas import (
     LoginResult,
     LogoutResult,
     MockLoginRequest,
+    SsoLoginRequest,
     UserOut,
 )
 from backend.services import cas
@@ -82,7 +84,14 @@ def _clear_cas_state_cookie(response: Response, settings: Settings) -> None:
     )
 
 
-def _login_error(code: str) -> RedirectResponse:
+def _login_error(code: str, *, popup: bool = False) -> RedirectResponse:
+    if popup:
+        query = urlencode({"ok": "0", "error": code})
+        return RedirectResponse(
+            url=f"/login/sso-complete?{query}",
+            status_code=303,
+        )
+
     return RedirectResponse(url=f"/login?error={code}", status_code=303)
 
 
@@ -132,6 +141,82 @@ def mock_login(
     )
 
 
+@router.post("/sso/login", response_model=LoginResult)
+async def sso_login(
+    payload: SsoLoginRequest,
+    response: Response,
+    settings: Settings = Depends(get_settings),
+) -> LoginResult:
+    """Login langsung ke CAS tanpa meninggalkan halaman STucil."""
+
+    if settings.auth_mode != "cas":
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "sso_disabled",
+                "message": "Login SSO tidak aktif di server.",
+            },
+        )
+
+    password = payload.password.get_secret_value()
+
+    try:
+        user = await cas.login_with_password(
+            settings,
+            payload.username,
+            password,
+        )
+    except cas.CASInvalidCredentialsError:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "sso_invalid_credentials",
+                "message": "Username atau password SSO UI salah.",
+            },
+        ) from None
+    except cas.CASBrowserRequiredError:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "sso_browser_required",
+                "message": (
+                    "SSO UI meminta verifikasi tambahan. "
+                    "Coba login lewat jendela SSO."
+                ),
+            },
+        ) from None
+    except cas.CASUnavailableError:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "sso_unavailable",
+                "message": "Server SSO UI tidak dapat dihubungi. Coba lagi.",
+            },
+        ) from None
+    except cas.CASError:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "sso_failed",
+                "message": (
+                    "Login SSO gagal diproses. "
+                    "Coba lagi atau gunakan jendela SSO."
+                ),
+            },
+        ) from None
+    finally:
+        # Password hanya hidup selama pemanggilan CAS di atas.
+        password = ""
+
+    token = create_session_token(user, settings)
+    _set_session_cookie(response, token, settings)
+
+    return LoginResult(
+        user=_to_user_out(user),
+        return_to=safe_return_to(payload.return_to),
+    )
+
+
 @router.post("/logout", response_model=LogoutResult)
 def logout(
     response: Response,
@@ -153,7 +238,12 @@ def cas_login(
         return _login_error("cas_disabled")
 
     return_to = safe_return_to(request.query_params.get("returnTo"))
-    state_token = create_cas_state_token(return_to, settings)
+    popup = request.query_params.get("popup") in {"1", "true", "yes"}
+    state_token = create_cas_state_token(
+        return_to,
+        settings,
+        popup=popup,
+    )
 
     result = RedirectResponse(url=cas.build_login_url(settings), status_code=307)
     _set_cas_state_cookie(result, state_token, settings)
@@ -169,27 +259,38 @@ async def cas_callback(
         return _login_error("cas_disabled")
 
     state_token = request.cookies.get(CAS_STATE_COOKIE)
-    return_to = read_cas_state_token(state_token, settings)
-    if return_to is None:
+    state = read_cas_state_token(state_token, settings)
+    if state is None:
         logger.warning("CAS callback tanpa state yang valid")
         return _login_error("cas_state_invalid")
-    return_to = safe_return_to(return_to)
+
+    return_to = safe_return_to(state.return_to)
+    popup = state.popup
 
     ticket = request.query_params.get("ticket")
     if not ticket:
-        return _login_error("cas_ticket_missing")
+        return _login_error("cas_ticket_missing", popup=popup)
 
     try:
         user = await cas.validate_ticket(settings, ticket)
     except cas.CASUnavailableError:
         logger.warning("CAS tidak dapat dihubungi saat validasi ticket")
-        return _login_error("cas_unavailable")
+        return _login_error("cas_unavailable", popup=popup)
     except cas.CASValidationError as exc:
         logger.warning("Validasi ticket CAS gagal: %s", exc.code or "UNKNOWN")
-        return _login_error("cas_invalid_ticket")
+        return _login_error("cas_invalid_ticket", popup=popup)
 
     session_token = create_session_token(user, settings)
-    result = RedirectResponse(url=return_to, status_code=303)
+
+    if popup:
+        url = (
+            "/login/sso-complete?"
+            + urlencode({"ok": "1", "returnTo": return_to})
+        )
+    else:
+        url = return_to
+
+    result = RedirectResponse(url=url, status_code=303)
     _set_session_cookie(result, session_token, settings)
     _clear_cas_state_cookie(result, settings)
     return result

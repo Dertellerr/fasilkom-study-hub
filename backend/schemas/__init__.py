@@ -4,6 +4,7 @@ from .auth import (
     LoginResult,
     LogoutResult,
     MockLoginRequest,
+    SsoLoginRequest,
     UserOut,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "LoginResult",
     "LogoutResult",
     "MockLoginRequest",
+    "SsoLoginRequest",
     "UserOut",
 ]
