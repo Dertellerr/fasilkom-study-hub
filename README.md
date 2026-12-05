@@ -27,7 +27,8 @@ Next.js (Vercel) ── rewrite /api/* ──► FastAPI (Railway/Render/Fly.io)
   `/api/*` ke `BACKEND_URL` lewat `rewrites`, sehingga cookie sesi tetap
   first-party dan tidak bergantung pada third-party cookie.
 - Tidak ada perubahan skema database. Profil disimpan di signed JWT HttpOnly;
-  password tidak pernah disimpan atau dikirim ke backend pada mode CAS.
+  password tidak pernah disimpan, dan pada mode CAS hanya diteruskan sekali
+  dalam memori dari form STucil ke SSO UI.
 
 ## Menjalankan Lokal
 
@@ -56,26 +57,35 @@ Buka <http://localhost:3000/login>.
 
 `AUTH_MODE=cas` dan `NEXT_PUBLIC_AUTH_MODE=cas`.
 
-Alur:
+Alur utama (login di dalam STucil):
 
-1. Pengguna menekan **MASUK DENGAN SSO UI**.
-2. Browser diarahkan ke `https://sso.ui.ac.id/cas2/login`.
-3. Setelah berhasil, CAS mengembalikan `ticket` ke
-   `PUBLIC_APP_URL/api/auth/cas/callback`.
-4. Backend memvalidasi ticket **sekali** ke `serviceValidate` memakai service
-   URL yang sama.
-5. Backend membuat sesi JWT HttpOnly dan mengarahkan pengguna kembali ke
-   halaman awal (`returnTo`).
+1. Pengguna mengisi username/password SSO UI di halaman **/login**.
+2. Frontend mengirim kredensial ke `POST /api/auth/sso/login` (same-origin,
+   lewat rewrite Next.js).
+3. Backend mengambil form login CAS, mengirim kredensial sekali, menangkap
+   `ticket`, lalu memvalidasinya **sekali** ke `serviceValidate` memakai
+   service URL yang sama. Halaman perantara CAS (misalnya peringatan password
+   akan kedaluwarsa) juga didukung: ticket diambil dari tautan/redirect di
+   halaman tersebut.
+4. Backend membuat sesi JWT HttpOnly dan mengembalikan profil pengguna.
+   Password hanya hidup di memori selama satu request dan tidak pernah ditulis
+   ke log, database, maupun cookie.
 
-Pada mode ini form username/password tidak ditampilkan di STucil. Password
-hanya diketik di halaman resmi SSO UI. Ini sesuai protokol CAS dan menghindari
-penyimpanan kredensial.
+Bila SSO UI meminta captcha/verifikasi browser, backend membalas
+`sso_browser_required` dan halaman login menawarkan **BUKA JENDELA SSO**.
+Jendela popup menyelesaikan login di `sso.ui.ac.id`, lalu kembali ke
+`/login/sso-complete`; halaman itu memberi tahu jendela induk, menutup diri,
+dan sesi langsung diperbarui tanpa reload penuh.
 
 Daftarkan/whitelist service URL berikut di sisi SSO UI:
 
 ```
 https://<domain-frontend>/api/auth/cas/callback
 ```
+
+> **Produksi wajib HTTPS.** Username/password melewati backend, jadi
+> `PUBLIC_APP_URL` dan `CAS_URL` harus `https://`. Backend menolak start bila
+> `ENVIRONMENT=production` dan salah satunya masih HTTP.
 
 Isi `CAS_SERVICE_URL` secara eksplisit bila domain callback berbeda dari
 `PUBLIC_APP_URL`.

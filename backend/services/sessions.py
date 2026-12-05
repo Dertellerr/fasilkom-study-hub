@@ -2,6 +2,7 @@
 
 import time
 import uuid
+from dataclasses import dataclass
 
 import jwt
 
@@ -76,7 +77,18 @@ def read_session_token(token: str | None, settings: Settings) -> UserProfile | N
     )
 
 
-def create_cas_state_token(return_to: str, settings: Settings) -> str:
+@dataclass(frozen=True)
+class CasState:
+    return_to: str
+    popup: bool = False
+
+
+def create_cas_state_token(
+    return_to: str,
+    settings: Settings,
+    *,
+    popup: bool = False,
+) -> str:
     now = int(time.time())
     claims = {
         "iss": ISSUER,
@@ -88,11 +100,12 @@ def create_cas_state_token(return_to: str, settings: Settings) -> str:
         "typ": CAS_STATE_TYPE,
         "jti": uuid.uuid4().hex,
         "returnTo": return_to,
+        "popup": popup,
     }
     return jwt.encode(claims, settings.session_secret, algorithm="HS256")
 
 
-def read_cas_state_token(token: str | None, settings: Settings) -> str | None:
+def read_cas_state_token(token: str | None, settings: Settings) -> CasState | None:
     if not token:
         return None
 
@@ -111,7 +124,10 @@ def read_cas_state_token(token: str | None, settings: Settings) -> str | None:
         return None
 
     return_to = claims.get("returnTo")
-    return return_to if isinstance(return_to, str) else None
+    if not isinstance(return_to, str):
+        return None
+
+    return CasState(return_to=return_to, popup=bool(claims.get("popup")))
 
 
 def _optional_claim(claims: dict[str, object], key: str) -> str | None:

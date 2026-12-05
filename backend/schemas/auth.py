@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic.alias_generators import to_camel
 
 
@@ -28,6 +28,18 @@ class UserOut(ApiModel):
 class MockLoginRequest(ApiModel):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=256)
+    return_to: str | None = Field(default=None, max_length=2048)
+
+
+class SsoLoginRequest(ApiModel):
+    """Kredensial untuk login langsung ke CAS dari server STucil.
+
+    `SecretStr` mencegah password ikut tercetak jika model di-repr atau
+    di-log. Nilainya hanya dibaca sekali di endpoint lalu dibuang.
+    """
+
+    username: str = Field(min_length=1, max_length=120)
+    password: SecretStr = Field(min_length=1, max_length=256)
     return_to: str | None = Field(default=None, max_length=2048)
 
 

@@ -99,6 +99,13 @@ class Settings(BaseSettings):
         if len(self.session_secret) < 32:
             raise RuntimeError("SESSION_SECRET minimal 32 karakter untuk produksi.")
 
+        # Kredensial SSO melewati browser -> backend, jadi transport wajib TLS.
+        if not self.public_app_url.startswith("https://"):
+            raise RuntimeError("PUBLIC_APP_URL wajib memakai HTTPS di produksi.")
+
+        if not self.cas_url.startswith("https://"):
+            raise RuntimeError("CAS_URL wajib memakai HTTPS di produksi.")
+
 
 @lru_cache
 def get_settings() -> Settings:

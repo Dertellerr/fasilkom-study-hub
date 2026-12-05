@@ -958,6 +958,22 @@ body {
   font-weight: 700;
 }
 
+.sp-sso-complete {
+  align-items: center;
+  text-align: center;
+}
+
+.sp-link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ---------- Layar lebih kecil ---------- */
 @media (max-width: 1200px) {
   .sp-cols5 {
