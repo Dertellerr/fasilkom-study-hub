@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { loginHref } from "../../auth";
+import { useAuth } from "../../components/AuthProvider";
 import Panda from "../../components/Panda";
 import { COLOR } from "../../data";
+import { apiUrl } from "../../lib/api";
 import type { Question } from "../questions";
 
 /* ---------- Tipe & konstanta ---------- */
@@ -13,6 +16,7 @@ type Answer = { choice: number | null; status: Status };
 type View = "latihan" | "hasil" | "review";
 type Filter = "semua" | "benar" | "salah";
 type Tone = "idle" | "selected" | "correct" | "wrong" | "dim" | "faded";
+type SaveState = "idle" | "saving" | "saved" | "guest" | "error";
 
 const LETTER = ["A", "B", "C", "D"];
 const GREEN = "#6bcb77";
@@ -108,14 +112,17 @@ function numColor(a: Answer | undefined, current: boolean) {
 /* ---------- Sesi latihan ---------- */
 
 export default function GymSession({
+  slug,
   title,
   matkul,
   questions,
 }: {
+  slug: string;
   title: string;
   matkul: string;
   questions: Question[];
 }) {
+  const { user } = useAuth();
   // Urutan soal di putaran ini (indeks ke `questions`).
   const [round, setRound] = useState(() => questions.map((_, i) => i));
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
@@ -128,8 +135,10 @@ export default function GymSession({
   const [resultFilter, setResultFilter] = useState<Filter>("semua");
   const [reviewFilter, setReviewFilter] = useState<Filter>("semua");
   const [reviewQ, setReviewQ] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   // Waktu mulai dicatat saat interaksi pertama (bukan saat render).
   const startRef = useRef<number | null>(null);
+  const savedRef = useRef(false);
 
   const total = round.length;
   const qIdx = round[pos];
@@ -153,11 +162,59 @@ export default function GymSession({
     window.scrollTo({ top: 0 });
   }
 
-  function finish() {
-    setElapsed(startRef.current === null ? 0 : now() - startRef.current);
+  function saveAttempt(finalAnswers: Record<number, Answer>, elapsedMs: number) {
+    if (savedRef.current) return;
+
+    const correct = round.filter((i) => finalAnswers[i]?.status === "benar").length;
+    const wrong = round.filter((i) => finalAnswers[i]?.status === "salah").length;
+    const answered = correct + wrong;
+    const skipped = Math.max(0, total - answered);
+
+    if (!user) {
+      setSaveState("guest");
+      return;
+    }
+
+    savedRef.current = true;
+    setSaveState("saving");
+
+    void fetch(apiUrl("/gym/attempts"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        setSlug: slug,
+        setTitle: title,
+        matkul,
+        totalQuestions: total,
+        answeredQuestions: answered,
+        correctAnswers: correct,
+        skippedQuestions: skipped,
+        durationSeconds: Math.max(0, Math.round(elapsedMs / 1000)),
+      }),
+    })
+      .then((response) => {
+        if (response.status === 401) {
+          savedRef.current = false;
+          setSaveState("guest");
+          return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        setSaveState("saved");
+      })
+      .catch(() => {
+        savedRef.current = false;
+        setSaveState("error");
+      });
+  }
+
+  function finish(finalAnswers: Record<number, Answer> = answers) {
+    const elapsedMs = startRef.current === null ? 0 : now() - startRef.current;
+    setElapsed(elapsedMs);
     setResultFilter("semua");
     setView("hasil");
     window.scrollTo({ top: 0 });
+    saveAttempt(finalAnswers, elapsedMs);
   }
 
   // Lanjut ke soal berikutnya yang belum disentuh; kalau tidak ada, selesai.
@@ -166,7 +223,7 @@ export default function GymSession({
       const p = (pos + k) % total;
       if (!from[round[p]]) return goTo(p);
     }
-    finish();
+    finish(from);
   }
 
   function choose(i: number) {
@@ -203,6 +260,8 @@ export default function GymSession({
     setSelected(null);
     setHint(false);
     startRef.current = null;
+    savedRef.current = false;
+    setSaveState("idle");
     setView("latihan");
     window.scrollTo({ top: 0 });
   }
@@ -230,7 +289,10 @@ export default function GymSession({
 
   /* ---------- Tampilan: Hasil latihan ---------- */
   if (view === "hasil") {
-    const acc = total ? Math.round((benar / total) * 100) : 0;
+    const answered = benar + salah;
+    // Akurasi dihitung dari soal yang benar-benar dijawab, sama seperti
+    // ringkasan Gym di backend (soal yang dilewati tidak menurunkan akurasi).
+    const acc = answered ? Math.round((benar / answered) * 100) : 0;
     const rows = round.filter((i) => matches(i, resultFilter));
     const weakTopics = [
       ...new Set(round.filter((i) => isWrong(answers[i])).map((i) => questions[i].topic)),
@@ -257,6 +319,36 @@ export default function GymSession({
               <p className="gs-muted">
                 Akurasi {acc}% · Waktu {formatTime(elapsed)}
               </p>
+              {saveState === "saving" && (
+                <p className="gs-muted" role="status">
+                  Menyimpan progres...
+                </p>
+              )}
+              {saveState === "saved" && (
+                <p className="gs-muted" role="status">
+                  Progres tersimpan ke akunmu.
+                </p>
+              )}
+              {saveState === "guest" && (
+                <p className="gs-muted">
+                  <Link href={loginHref("/gym")} className="sp-link-button">
+                    Masuk
+                  </Link>{" "}
+                  untuk menyimpan progres ini.
+                </p>
+              )}
+              {saveState === "error" && (
+                <p className="gs-muted" role="status">
+                  Progres belum tersimpan.{" "}
+                  <button
+                    type="button"
+                    className="sp-link-button"
+                    onClick={() => saveAttempt(answers, elapsed)}
+                  >
+                    Coba lagi
+                  </button>
+                </p>
+              )}
               <Panda
                 className="gs-panda-lg"
                 follow={false}

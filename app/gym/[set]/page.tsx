@@ -30,6 +30,7 @@ async function GymSetContent({ params }: { params: Promise<{ set: string }> }) {
 
   return (
     <GymSession
+      slug={gym.slug}
       title={gym.title}
       matkul={matkulLabel(gym.matkul)}
       questions={questions}
