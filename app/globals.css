@@ -742,6 +742,29 @@ body {
   line-height: normal;
 }
 
+/* Ajakan masuk di halaman Gym saat belum ada sesi. */
+.gym-note {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gym-note-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gym-note-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: normal;
+}
+
 .sp-chips {
   display: flex;
   flex-wrap: wrap;

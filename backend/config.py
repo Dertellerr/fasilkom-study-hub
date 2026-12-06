@@ -6,6 +6,7 @@ salin `backend/.env.example` menjadi `backend/.env` lalu sesuaikan.
 
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,10 +54,40 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000"
 
+    # Database milik backend Python. Frontend tidak pernah mengakses database
+    # secara langsung; semua data lewat REST API.
+    database_url: str = Field(
+        default="sqlite:///./data/stucil.db",
+        validation_alias=AliasChoices("DATABASE_URL"),
+    )
+    database_auto_create: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("DATABASE_AUTO_CREATE"),
+    )
+    # Zona waktu untuk menghitung "hari ini", batas minggu, dan streak.
+    gym_timezone: str = Field(
+        default="Asia/Jakarta",
+        validation_alias=AliasChoices("GYM_TIMEZONE"),
+    )
+
     @field_validator("public_app_url", "cas_url")
     @classmethod
     def strip_trailing_slash(cls, value: str) -> str:
         return value.strip().rstrip("/")
+
+    @field_validator("database_url")
+    @classmethod
+    def strip_database_url(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("gym_timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"Zona waktu tidak dikenal: {value}") from exc
+        return value
 
     @field_validator("auth_mode", mode="before")
     @classmethod
@@ -105,6 +136,13 @@ class Settings(BaseSettings):
 
         if not self.cas_url.startswith("https://"):
             raise RuntimeError("CAS_URL wajib memakai HTTPS di produksi.")
+
+        # SQLite di disk produksi bisa hilang saat redeploy dan tidak cocok
+        # untuk beberapa instance. Wajib pakai PostgreSQL/Supabase.
+        if self.database_url.startswith("sqlite"):
+            raise RuntimeError(
+                "DATABASE_URL wajib memakai PostgreSQL/Supabase di produksi."
+            )
 
 
 @lru_cache

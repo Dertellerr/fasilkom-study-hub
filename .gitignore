@@ -41,6 +41,12 @@ __pycache__/
 .venv/
 backend/.venv/
 
+# local database (SQLite development)
+/data/
+*.db
+*.db-journal
+*.sqlite3
+
 # vercel
 .vercel
 

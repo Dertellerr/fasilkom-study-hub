@@ -1,6 +1,7 @@
 """Entry point FastAPI STucil."""
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -8,7 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.config import DEFAULT_DEV_SECRET, get_settings
-from backend.routers import auth_router, health_router
+from backend.db import init_db
+from backend.routers import auth_router, gym_router, health_router
 
 logger = logging.getLogger("stucil")
 
@@ -27,10 +29,18 @@ if settings.session_secret == DEFAULT_DEV_SECRET and not settings.is_production:
         "sebelum deploy."
     )
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.database_auto_create:
+        init_db()
+    yield
+
+
 app = FastAPI(
     title="STucil API",
     description="Backend autentikasi dan data akademik STucil.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -42,6 +52,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
 app.include_router(health_router, prefix="/api", tags=["health"])
 
 
@@ -49,7 +60,7 @@ app.include_router(health_router, prefix="/api", tags=["health"])
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
 
-    if request.url.path.startswith("/api/auth"):
+    if request.url.path.startswith(("/api/auth", "/api/gym")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"

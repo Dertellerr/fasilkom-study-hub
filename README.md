@@ -15,20 +15,23 @@ Next.js (Vercel) ── rewrite /api/* ──► FastAPI (Railway/Render/Fly.io)
   │                                      │
   └─ UI, client state, header login      ├─ CAS SSO UI
                                          ├─ sesi JWT HttpOnly
-                                         └─ profil mahasiswa
+                                         ├─ profil mahasiswa
+                                         └─ database (SQLAlchemy)
 ```
 
 - `app/` hanya berisi UI dan client state. Tidak ada Route Handler/API Route
-  untuk autentikasi.
+  untuk autentikasi, dan tidak ada ORM/client database JavaScript (Prisma,
+  Drizzle, `@supabase/supabase-js`, dan sejenisnya).
 - `backend/routers/` berisi endpoint REST, `backend/services/` berisi CAS,
-  sesi, dan mock user, `backend/schemas/` berisi kontrak JSON, dan
-  `backend/models/` berisi model domain.
+  sesi, mock user, dan logika Gym, `backend/schemas/` berisi kontrak JSON,
+  `backend/models/` berisi model domain, dan `backend/db.py` mengelola koneksi
+  SQLAlchemy serta inisialisasi tabel.
 - Browser memanggil `NEXT_PUBLIC_API_URL` (default `/api`). Next.js meneruskan
   `/api/*` ke `BACKEND_URL` lewat `rewrites`, sehingga cookie sesi tetap
   first-party dan tidak bergantung pada third-party cookie.
-- Tidak ada perubahan skema database. Profil disimpan di signed JWT HttpOnly;
-  password tidak pernah disimpan, dan pada mode CAS hanya diteruskan sekali
-  dalam memori dari form STucil ke SSO UI.
+- Profil disimpan di signed JWT HttpOnly; password tidak pernah disimpan, dan
+  pada mode CAS hanya diteruskan sekali dalam memori dari form STucil ke SSO
+  UI.
 
 ## Menjalankan Lokal
 
@@ -42,6 +45,8 @@ backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 800
 ```
 
 Cek: <http://localhost:8000/api/health> dan <http://localhost:8000/docs>.
+Database SQLite development dibuat otomatis di `data/stucil.db`. Untuk
+membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
 
 ### 2. Frontend Next.js
 
@@ -111,6 +116,41 @@ NEXT_PUBLIC_AUTH_MODE=mock
 - NPM mock deterministik berformat `2406xxxxxx`.
 - Halaman login menampilkan peringatan besar bahwa mode mock aktif.
 
+## Database & Data Gym
+
+Database hanya diakses backend Python melalui SQLAlchemy. Frontend tidak
+memiliki kredensial database dan hanya memakai REST API.
+
+- Development: `DATABASE_URL=sqlite:///./data/stucil.db` (default). File dibuat
+  otomatis di `data/` dan diabaikan Git.
+- Produksi: isi `DATABASE_URL` PostgreSQL/Supabase, misalnya
+  `postgresql://postgres:PASSWORD@db.PROJECT.supabase.co:5432/postgres`.
+  Format `postgres://` dan `postgresql://` otomatis dinormalisasi ke driver
+  `psycopg`.
+- Tabel dibuat otomatis saat startup (`DATABASE_AUTO_CREATE=true`) atau manual:
+  `python -m backend.db init`.
+- Produksi menolak start bila `DATABASE_URL` masih SQLite.
+
+Tabel `gym_attempts` menyimpan satu baris per sesi latihan yang selesai:
+`username` (klaim `sub` JWT SSO), NPM bila tersedia, set, jumlah soal
+dijawab/benar/dilewati, durasi, tanggal lokal sesuai `GYM_TIMEZONE` (default
+WIB), dan waktu selesai UTC.
+
+Definisi metrik:
+
+- **MINGGU INI**: jumlah soal yang dijawab pada Senin–Minggu berjalan (WIB).
+- **AKURASI**: `jawaban benar / soal dijawab`; soal yang dilewati tidak
+  dihitung.
+- **STREAK**: jumlah hari berturut-turut dengan minimal satu sesi. Streak masih
+  dianggap hidup bila aktivitas terakhir kemarin.
+
+Endpoint:
+
+- `GET /api/gym/summary` — ringkasan user yang sedang login.
+- `POST /api/gym/attempts` — simpan hasil satu sesi latihan.
+
+Keduanya memerlukan cookie sesi; tanpa sesi mengembalikan `401`.
+
 ## Environment Variables
 
 ### Frontend (Vercel)
@@ -134,7 +174,10 @@ NEXT_PUBLIC_AUTH_MODE=mock
 | `CAS_RENEW` | `false` | `true` memaksa SSO UI meminta login ulang saat pengujian. |
 | `COOKIE_SECURE` | `true` | Otomatis true bila `PUBLIC_APP_URL` HTTPS. |
 | `CORS_ORIGINS` | `https://stucil.vercel.app` | Hanya perlu bila backend dipanggil langsung. |
-| `ENVIRONMENT` | `production` | Mengaktifkan validasi secret. |
+| `DATABASE_URL` | `postgresql://...` | Wajib PostgreSQL/Supabase di produksi. Default lokal SQLite. |
+| `DATABASE_AUTO_CREATE` | `true` | Buat tabel yang belum ada saat startup. |
+| `GYM_TIMEZONE` | `Asia/Jakarta` | Zona waktu batas minggu dan streak. |
+| `ENVIRONMENT` | `production` | Mengaktifkan validasi secret dan database. |
 
 Salin `backend/.env.example` dan `.env.example` sebagai titik awal.
 
@@ -166,7 +209,7 @@ Salin `backend/.env.example` dan `.env.example` sebagai titik awal.
 - `returnTo` divalidasi agar tidak menjadi open redirect.
 - State CAS disimpan di cookie HttpOnly berumur pendek dan diverifikasi saat
   callback.
-- Endpoint `/api/auth/*` mengirim `Cache-Control: no-store`.
+- Endpoint `/api/auth/*` dan `/api/gym/*` mengirim `Cache-Control: no-store`.
 - Untuk produksi, tetap tambahkan rate limiting di platform/reverse proxy dan
   rotasi `SESSION_SECRET` secara berkala.
 
