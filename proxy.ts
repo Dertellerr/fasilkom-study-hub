@@ -35,5 +35,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/tugas/:path*", "/kalender/:path*", "/materi/:path*"],
+  // Tugas sengaja tidak dikunci agar pengunjung bisa melihat papan kosong
+  // dan diarahkan ke login saat mencoba menambah tugas. Data tetap dijaga
+  // oleh endpoint /api/tasks.
+  matcher: ["/kalender/:path*", "/materi/:path*"],
 };

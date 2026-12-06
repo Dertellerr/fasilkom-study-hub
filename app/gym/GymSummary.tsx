@@ -100,9 +100,9 @@ export default function GymSummary() {
   return (
     <>
       {!user && !loading && (
-        <section className="sp-card sp-card-paper gym-note">
-          <div className="gym-note-copy">
-            <p className="gym-note-title">SIMPAN PROGRES DI AKUNMU</p>
+        <section className="sp-card sp-card-paper sp-account-note">
+          <div className="sp-account-note-copy">
+            <p className="sp-account-note-title">SIMPAN PROGRES DI AKUNMU</p>
             <p className="sp-card-sub">
               Masuk dengan SSO UI supaya soal, akurasi, dan streak tercatat per
               akun.

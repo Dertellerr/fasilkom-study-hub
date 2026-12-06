@@ -49,7 +49,6 @@ const MENU: Item[] = [
     href: "/tugas",
     pos: "br",
     color: COLOR.hot,
-    locked: true,
   },
   {
     n: 5,

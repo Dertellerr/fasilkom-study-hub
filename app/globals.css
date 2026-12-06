@@ -742,8 +742,8 @@ body {
   line-height: normal;
 }
 
-/* Ajakan masuk di halaman Gym saat belum ada sesi. */
-.gym-note {
+/* Ajakan masuk saat fitur butuh akun (Gym, Tugas). */
+.sp-account-note {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -751,14 +751,14 @@ body {
   flex-wrap: wrap;
 }
 
-.gym-note-copy {
+.sp-account-note-copy {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.gym-note-title {
+.sp-account-note-title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
@@ -1591,5 +1591,207 @@ button.gs-opt:focus-visible,
   .gs-num,
   .gs-bar > span {
     transition: none;
+  }
+}
+
+/* =========================================================
+   Papan Tugas (/tugas): kartu tugas, aksi status, modal
+   tambah tugas, dan notifikasi sync SCELE.
+   ========================================================= */
+.sp-sync-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  border: 3px solid var(--ink);
+  padding: 8px 12px;
+  background: var(--paper);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.sp-sync-note[data-tone="mock"] {
+  background: var(--apricot);
+}
+
+.sp-sync-note[data-tone="error"] {
+  background: var(--hot);
+}
+
+.sp-sync-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.sp-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.sp-task-actions .sp-select {
+  padding: 4px 10px;
+}
+
+.sp-task-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sp-task-link:hover {
+  color: var(--hot);
+}
+
+.sp-task-link:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sp-task-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-task-danger {
+  color: var(--hot);
+}
+
+/* ---------- Modal tambah tugas ---------- */
+.sp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 24px;
+  background: rgba(27, 27, 47, 0.55);
+  overflow-y: auto;
+}
+
+.sp-modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  border: 4px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 24px;
+  background: var(--paper);
+}
+
+.sp-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sp-modal-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.sp-modal-close {
+  border: 0;
+  padding: 0 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sp-modal-close:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sp-modal-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.sp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-modal-form select.sp-input {
+  cursor: pointer;
+}
+
+.sp-modal-form .sp-input {
+  font-size: 18px;
+}
+
+.sp-modal-error {
+  margin: 0;
+  color: var(--hot);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.sp-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.sp-modal-actions .sp-btn {
+  padding: 8px 14px;
+  font-size: 18px;
+}
+
+@media (max-width: 640px) {
+  .sp-modal-backdrop {
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .sp-modal {
+    padding: 18px;
+    box-shadow: 6px 6px 0 var(--ink);
+  }
+
+  .sp-modal-actions .sp-btn {
+    flex: 1 1 auto;
   }
 }

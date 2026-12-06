@@ -64,13 +64,24 @@ class Settings(BaseSettings):
         default=True,
         validation_alias=AliasChoices("DATABASE_AUTO_CREATE"),
     )
-    # Zona waktu untuk menghitung "hari ini", batas minggu, dan streak.
+    # Zona waktu untuk menghitung "hari ini", batas minggu, streak Gym, dan
+    # hitung mundur deadline Tugas.
     gym_timezone: str = Field(
         default="Asia/Jakarta",
         validation_alias=AliasChoices("GYM_TIMEZONE"),
     )
 
-    @field_validator("public_app_url", "cas_url")
+    # Sinkronisasi tugas dari SCELE (Moodle Fasilkom UI). Mode `live` selalu
+    # menghubungi SCELE; `mock` memakai data contoh tanpa jaringan; `fallback`
+    # mencoba live lalu memakai data contoh bila SCELE tidak dapat dihubungi.
+    # Mode selain `live` ditolak saat ENVIRONMENT=production.
+    scele_base_url: str = "https://scele.cs.ui.ac.id"
+    scele_mode: Literal["live", "mock", "fallback"] = "live"
+    scele_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    scele_sync_days_before: int = Field(default=14, ge=0, le=365)
+    scele_sync_days_after: int = Field(default=120, ge=1, le=365)
+
+    @field_validator("public_app_url", "cas_url", "scele_base_url")
     @classmethod
     def strip_trailing_slash(cls, value: str) -> str:
         return value.strip().rstrip("/")
@@ -92,6 +103,11 @@ class Settings(BaseSettings):
     @field_validator("auth_mode", mode="before")
     @classmethod
     def normalize_mode(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("scele_mode", mode="before")
+    @classmethod
+    def normalize_scele_mode(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
     @property
@@ -136,6 +152,14 @@ class Settings(BaseSettings):
 
         if not self.cas_url.startswith("https://"):
             raise RuntimeError("CAS_URL wajib memakai HTTPS di produksi.")
+
+        # Data contoh SCELE tidak boleh muncul sebagai tugas sungguhan di
+        # produksi.
+        if self.scele_mode != "live":
+            raise RuntimeError(
+                "SCELE_MODE wajib `live` di produksi (mock/fallback hanya untuk "
+                "pengembangan lokal)."
+            )
 
         # SQLite di disk produksi bisa hilang saat redeploy dan tidak cocok
         # untuk beberapa instance. Wajib pakai PostgreSQL/Supabase.

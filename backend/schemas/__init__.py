@@ -14,6 +14,17 @@ from .gym import (
     GymSummary,
     GymWeekSummary,
 )
+from .tasks import (
+    SceleSyncInfo,
+    SceleSyncRequest,
+    TaskCreate,
+    TaskDeleteResult,
+    TaskList,
+    TaskOut,
+    TaskResult,
+    TaskSyncResult,
+    TaskUpdate,
+)
 
 __all__ = [
     "AuthConfig",
@@ -26,6 +37,15 @@ __all__ = [
     "LoginResult",
     "LogoutResult",
     "MockLoginRequest",
+    "SceleSyncInfo",
+    "SceleSyncRequest",
     "SsoLoginRequest",
+    "TaskCreate",
+    "TaskDeleteResult",
+    "TaskList",
+    "TaskOut",
+    "TaskResult",
+    "TaskSyncResult",
+    "TaskUpdate",
     "UserOut",
 ]
