@@ -1,0 +1,41 @@
+// Tanya AI tentang satu Source (panel kanan di halaman baca Source).
+import { AiError, PLAIN_TEXT_RULE, aiRoute, askClaude, clip, readBody } from "../../../lib/ai";
+
+type Body = {
+  source?: { title?: string; matkul?: string; outline?: string[]; content?: string };
+  messages?: { role?: string; content?: string }[];
+};
+
+export async function POST(request: Request) {
+  return aiRoute(async () => {
+    const body = await readBody<Body>(request);
+    const src = body.source ?? {};
+    const messages = (body.messages ?? [])
+      .slice(-12)
+      .filter((m) => (m.role === "user" || m.role === "assistant") && m.content?.trim())
+      .map((m) => ({ role: m.role as "user" | "assistant", content: clip(m.content, 4000) }));
+    if (messages.length === 0 || messages[0].role !== "user" || messages.at(-1)?.role !== "user") {
+      throw new AiError("Tulis pertanyaan dulu.", 400);
+    }
+
+    const outline = (src.outline ?? []).map((o) => clip(o, 200)).join(", ");
+    const content = clip(src.content, 30000).trim();
+
+    const system = [
+      "Kamu adalah asisten belajar untuk mahasiswa Fasilkom semester 1 di aplikasi STucil.",
+      "Jawab dalam Bahasa Indonesia yang santai tapi jelas, singkat (paling banyak 3 paragraf pendek atau 6 poin).",
+      PLAIN_TEXT_RULE,
+      "Untuk daftar, awali tiap baris dengan '- '.",
+      `Mahasiswa sedang membaca source berjudul "${clip(src.title, 200)}" untuk mata kuliah ${clip(src.matkul, 80)}.`,
+      outline ? `Daftar isi source: ${outline}.` : "",
+      content
+        ? `Isi source:\n<source>\n${content}\n</source>\nUtamakan isi source ini saat menjawab.`
+        : "Isi source belum diunggah (baru kerangka), jadi jawab berdasarkan pengetahuan umum tentang topik itu dan sebutkan bahwa isi lengkapnya belum tersedia bila relevan.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const reply = await askClaude({ system, messages, effort: "low", maxTokens: 8000 });
+    return { reply };
+  });
+}

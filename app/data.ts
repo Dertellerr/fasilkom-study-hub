@@ -1,4 +1,5 @@
 // Data contoh dari desain Figma. Nanti diganti dengan data dari backend.
+// Data buatan pengguna (unggahan, progres, catatan) tersimpan lewat app/lib/store.ts.
 
 export const COLOR = {
   peach: "#ffc099",
@@ -50,6 +51,10 @@ export type SourceItem = {
   matkul: MatkulId;
   access: "PUBLIK" | "PRIVAT";
   tag: string;
+  /** Tanggal diunggah (teks tampilan). */
+  date: string;
+  /** Daftar isi materi. Isi lengkapnya menyusul (sekarang kerangka). */
+  outline: string[];
 };
 
 export const SOURCES: SourceItem[] = [
@@ -62,6 +67,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "kalkulus1",
     access: "PUBLIK",
     tag: "UTS",
+    date: "14 Okt 2026",
+    outline: ["Limit & Kekontinuan", "Turunan", "Aplikasi Turunan", "Integral Tak Tentu", "Integral Tentu", "Contoh Soal UTS"],
   },
   {
     id: 2,
@@ -72,6 +79,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "psd",
     access: "PUBLIK",
     tag: "UAS",
+    date: "2 Des 2025",
+    outline: ["Sistem Bilangan", "Aljabar Boolean", "Rangkaian Kombinasional", "Flip-Flop", "Register & Counter", "Pembahasan Soal"],
   },
   {
     id: 3,
@@ -82,6 +91,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "ddp1",
     access: "PRIVAT",
     tag: "CATATAN",
+    date: "20 Okt 2026",
+    outline: ["Apa itu Rekursi", "Base Case & Recursive Case", "Call Stack", "Rekursi pada List", "Rekursi vs Iterasi", "Latihan"],
   },
   {
     id: 4,
@@ -92,6 +103,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "matdis1",
     access: "PUBLIK",
     tag: "KISI-KISI",
+    date: "7 Okt 2026",
+    outline: ["Logika Proposisi", "Ekuivalensi Logika", "Logika Predikat", "Metode Pembuktian", "Himpunan", "Kisi-kisi Soal"],
   },
   {
     id: 5,
@@ -102,6 +115,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "ddp1",
     access: "PUBLIK",
     tag: "LAPORAN",
+    date: "30 Sep 2026",
+    outline: ["Format Laporan", "Tujuan Praktikum", "Dasar Teori", "Langkah Kerja", "Hasil & Analisis", "Kesimpulan"],
   },
   {
     id: 6,
@@ -112,6 +127,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "kalkulus1",
     access: "PRIVAT",
     tag: "SOAL",
+    date: "1 Okt 2026",
+    outline: ["Soal UTS 2023", "Soal UTS 2024", "Soal UTS 2025", "Pola Soal yang Sering Keluar"],
   },
   // Contoh isi tab PERPUS (tidak ada di Figma).
   {
@@ -123,6 +140,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "kalkulus1",
     access: "PUBLIK",
     tag: "BUKU",
+    date: "5 Sep 2026",
+    outline: ["Antiturunan", "Integral Tak Tentu", "Teknik Substitusi", "Integral Tentu", "Teorema Dasar Kalkulus", "Luas Daerah"],
   },
   {
     id: 8,
@@ -133,6 +152,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "psd",
     access: "PUBLIK",
     tag: "MODUL",
+    date: "5 Sep 2026",
+    outline: ["Gerbang Logika", "Rangkaian Kombinasional", "Flip-Flop", "Register", "Counter", "Tugas Praktikum"],
   },
   {
     id: 9,
@@ -143,6 +164,8 @@ export const SOURCES: SourceItem[] = [
     matkul: "matdis1",
     access: "PUBLIK",
     tag: "SLIDE",
+    date: "9 Sep 2026",
+    outline: ["Proposisi", "Operator Logika", "Tabel Kebenaran", "Implikasi & Biimplikasi", "Tautologi & Kontradiksi", "Latihan"],
   },
 ];
 
@@ -171,15 +194,12 @@ export const MATERI: {
 
 /* ---------- Soal / Gym ---------- */
 
-export const GYM_STATS = [
-  { label: "MINGGU INI", value: "128 soal", sub: "dikerjakan" },
-  { label: "AKURASI", value: "74%", sub: "rata-rata benar" },
-  { label: "STREAK", value: "5 hari", sub: "belajar berturut-turut" },
-];
+// Setiap set soal diambil dari satu Source Terdahulu supaya relevan.
 
 export const GYM_SETS = [
   {
     slug: "integral",
+    sourceId: 7,
     matkul: "kalkulus1",
     title: "Latihan UTS: Integral",
     sub: "20 soal · 45 menit",
@@ -187,6 +207,7 @@ export const GYM_SETS = [
   },
   {
     slug: "register-counter",
+    sourceId: 8,
     matkul: "psd",
     title: "Quiz Register & Counter",
     sub: "15 soal · 30 menit",
@@ -194,6 +215,7 @@ export const GYM_SETS = [
   },
   {
     slug: "rekursi",
+    sourceId: 3,
     matkul: "ddp1",
     title: "Try Out Rekursi",
     sub: "25 soal · 60 menit",
@@ -201,28 +223,17 @@ export const GYM_SETS = [
   },
   {
     slug: "logika",
+    sourceId: 9,
     matkul: "matdis1",
     title: "Latihan Logika",
     sub: "10 soal · 20 menit",
     level: "MUDAH",
   },
-  {
-    slug: "matriks",
-    matkul: "aljabar",
-    title: "Matriks & Determinan",
-    sub: "20 soal · 40 menit",
-    level: "MEDIUM",
-  },
-  {
-    slug: "kinematika",
-    matkul: "fisika",
-    title: "Kinematika",
-    sub: "15 soal · 30 menit",
-    level: "MEDIUM",
-  },
 ] satisfies {
   /** Dipakai di alamat halaman latihan: /gym/<slug> */
   slug: string;
+  /** Source Terdahulu asal soal-soal set ini. */
+  sourceId: number;
   matkul: MatkulId;
   title: string;
   sub: string;

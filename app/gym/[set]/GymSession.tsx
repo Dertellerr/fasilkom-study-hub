@@ -5,8 +5,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { loginHref } from "../../auth";
 import { useAuth } from "../../components/AuthProvider";
 import Panda from "../../components/Panda";
-import { COLOR } from "../../data";
+import { COLOR, type MatkulId } from "../../data";
 import { apiUrl } from "../../lib/api";
+import { addLossNote } from "../../lib/catatan";
+import { callAi, now, saveAnswer, type Progress } from "../../lib/store";
 import type { Question } from "../questions";
 
 /* ---------- Tipe & konstanta ---------- */
@@ -26,8 +28,10 @@ const SOON = "Segera hadir";
 const isDone = (a?: Answer) => a?.status === "benar" || a?.status === "salah";
 const isWrong = (a?: Answer) => a?.status !== "benar";
 
-// Hanya dipanggil dari event handler (klik), tidak saat render.
-const now = () => Date.now();
+type Summary =
+  | { state: "idle" | "loading" }
+  | { state: "done"; text: string; weak: string[] }
+  | { state: "error"; text: string };
 
 function formatTime(ms: number) {
   const s = Math.round(ms / 1000);
@@ -111,27 +115,51 @@ function numColor(a: Answer | undefined, current: boolean) {
 
 /* ---------- Sesi latihan ---------- */
 
+// Jawaban tersimpan dari sesi sebelumnya (soal yang dilewati tidak disimpan).
+function fromProgress(initial: Progress, count: number) {
+  const answers: Record<number, Answer> = {};
+  for (const [k, v] of Object.entries(initial)) {
+    const i = Number(k);
+    if (i >= 0 && i < count) answers[i] = { choice: v.c, status: v.s };
+  }
+  return answers;
+}
+
 export default function GymSession({
   slug,
   title,
+  matkulId,
   matkul,
   questions,
+  initial,
 }: {
   slug: string;
   title: string;
+  matkulId: MatkulId;
   matkul: string;
   questions: Question[];
+  initial: Progress;
 }) {
   const { user } = useAuth();
   // Urutan soal di putaran ini (indeks ke `questions`).
   const [round, setRound] = useState(() => questions.map((_, i) => i));
-  const [answers, setAnswers] = useState<Record<number, Answer>>({});
-  const [pos, setPos] = useState(0);
+  const [answers, setAnswers] = useState(() => fromProgress(initial, questions.length));
+  // Lanjutkan dari soal pertama yang belum dikerjakan.
+  const [pos, setPos] = useState(() => {
+    const p = questions.findIndex((_, i) => !isDone(answers[i]));
+    return p < 0 ? 0 : p;
+  });
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
   const [streak, setStreak] = useState(0);
-  const [view, setView] = useState<View>("latihan");
+  // Semua soal sudah dikerjakan sebelumnya: langsung tampilkan hasil.
+  const [view, setView] = useState<View>(() =>
+    questions.every((_, i) => isDone(answers[i])) ? "hasil" : "latihan",
+  );
   const [elapsed, setElapsed] = useState(0);
+  const [summary, setSummary] = useState<Summary>({ state: "idle" });
+  const [lossAdded, setLossAdded] = useState<string[]>([]);
+  const [lossError, setLossError] = useState("");
   const [resultFilter, setResultFilter] = useState<Filter>("semua");
   const [reviewFilter, setReviewFilter] = useState<Filter>("semua");
   const [reviewQ, setReviewQ] = useState(0);
@@ -214,7 +242,52 @@ export default function GymSession({
     setResultFilter("semua");
     setView("hasil");
     window.scrollTo({ top: 0 });
+    // Riwayat latihan ke database akun (statistik Gym) + rangkuman AI.
     saveAttempt(finalAnswers, elapsedMs);
+    void summarize(finalAnswers);
+  }
+
+  // Minta AI merangkum hasil putaran ini.
+  async function summarize(from: Record<number, Answer> = answers) {
+    setSummary({ state: "loading" });
+    const items = round.map((i) => {
+      const qq = questions[i];
+      const a = from[i];
+      return {
+        topic: qq.topic,
+        text: qq.text,
+        status: a?.status ?? "lewati",
+        mine: a?.choice != null ? qq.options[a.choice] : "-",
+        correct: qq.options[qq.answer],
+      };
+    });
+    try {
+      const res = await callAi<{ summary: string; weakTopics: string[] }>("rangkum", {
+        title,
+        matkul,
+        items,
+      });
+      setSummary({ state: "done", text: res.summary, weak: res.weakTopics });
+    } catch (e) {
+      setSummary({ state: "error", text: (e as Error).message });
+    }
+  }
+
+  // Simpan topik yang belum dikuasai ke Catatan Kuliah > MATERI LOSS
+  // (database akun, pertemuan terakhir matkul ini).
+  async function addLoss(key: string, noteTitle: string, text: string) {
+    if (!user) {
+      setLossError("Masuk dulu supaya catatan tersimpan ke akunmu.");
+      return;
+    }
+    setLossError("");
+    setLossAdded((l) => [...l, key]);
+    try {
+      await addLossNote(matkulId, noteTitle, text);
+    } catch (e) {
+      setLossAdded((l) => l.filter((k) => k !== key));
+      setLossError((e as Error).message);
+    }
   }
 
   // Lanjut ke soal berikutnya yang belum disentuh; kalau tidak ada, selesai.
@@ -240,6 +313,8 @@ export default function GymSession({
       ...answers,
       [qIdx]: { choice: selected, status: ok ? "benar" : "salah" },
     });
+    // Progres tersimpan di browser supaya kartu set di halaman Gym ikut berubah.
+    saveAnswer(slug, qIdx, selected, ok);
     setStreak(ok ? streak + 1 : 0);
     setHint(false);
   }
@@ -259,6 +334,7 @@ export default function GymSession({
     setPos(0);
     setSelected(null);
     setHint(false);
+    setSummary({ state: "idle" });
     startRef.current = null;
     savedRef.current = false;
     setSaveState("idle");
@@ -297,6 +373,8 @@ export default function GymSession({
     const weakTopics = [
       ...new Set(round.filter((i) => isWrong(answers[i])).map((i) => questions[i].topic)),
     ].slice(0, 2);
+    const aiWeak =
+      summary.state === "done" && summary.weak.length > 0 ? summary.weak : weakTopics;
 
     return (
       <main className="sp-page">
@@ -317,7 +395,7 @@ export default function GymSession({
                 {benar} / {total}
               </p>
               <p className="gs-muted">
-                Akurasi {acc}% · Waktu {formatTime(elapsed)}
+                Akurasi {acc}% · Waktu {elapsed ? formatTime(elapsed) : "-"}
               </p>
               {saveState === "saving" && (
                 <p className="gs-muted" role="status">
@@ -454,17 +532,70 @@ export default function GymSession({
             </section>
           </div>
 
-          <section className="gs-plan">
-            <Panda className="gs-panda-sm" follow={false} />
-            <p>
-              {weakTopics.length > 0
-                ? `Fokus belajar ke ${weakTopics.join(" dan ")}. Tambahkan ke Rencana Belajar di Kalender?`
-                : `Semua benar, mantap! Tambahkan ${title} ke Rencana Belajar untuk diulang minggu depan?`}
+          <section className="gs-ai" aria-labelledby="gs-ai-title" aria-busy={summary.state === "loading"}>
+            <div className="gs-ai-head">
+              <Panda className="gs-panda-sm" follow={false} />
+              <h2 id="gs-ai-title" className="gs-panel-title">
+                RANGKUMAN AI
+              </h2>
+              <span className="sp-chip sp-white sp-fs13">CLAUDE</span>
+              <div className="sp-spacer" />
+              <button
+                type="button"
+                className="sp-btn sp-paper sp-btn-sm"
+                disabled={summary.state === "loading"}
+                onClick={() => summarize()}
+              >
+                {summary.state === "idle" ? "RANGKUM DENGAN AI" : "RANGKUM ULANG"}
+              </button>
+            </div>
+            <p className={summary.state === "error" ? "sp-error" : "gs-ai-text"} role="status">
+              {summary.state === "loading"
+                ? "AI sedang membaca jawabanmu..."
+                : summary.state === "done" || summary.state === "error"
+                  ? summary.text
+                  : weakTopics.length > 0
+                    ? `Fokus belajar ke ${weakTopics.join(" dan ")}. Klik RANGKUM DENGAN AI untuk saran belajar.`
+                    : `Semua benar, mantap! Klik RANGKUM DENGAN AI untuk ringkasan latihan ini.`}
             </p>
-            <div className="sp-spacer" />
-            <button type="button" className="sp-btn sp-hot sp-btn-lg" title={SOON}>
-              BUAT RENCANA BELAJAR
-            </button>
+            {aiWeak.length > 0 && (
+              <div className="gs-ai-row">
+                <span className="gs-ai-label">TOPIK LEMAH:</span>
+                {aiWeak.map((t) => (
+                  <span key={t} className="sp-chip sp-fs14" style={{ background: "#ffe1e1" }}>
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="gs-actions">
+              {aiWeak.length > 0 && (
+                <button
+                  type="button"
+                  className="sp-btn sp-btn-sm"
+                  style={{ background: COLOR.peach }}
+                  disabled={lossAdded.includes("hasil")}
+                  onClick={() =>
+                    addLoss(
+                      "hasil",
+                      `Dari Gym: ${title}`,
+                      `Topik yang perlu dipelajari ulang: ${aiWeak.join(", ")}.`,
+                    )
+                  }
+                >
+                  {lossAdded.includes("hasil") ? "SUDAH DI MATERI LOSS" : "TAMBAH KE MATERI LOSS"}
+                </button>
+              )}
+              <div className="sp-spacer" />
+              <button type="button" className="sp-btn sp-hot sp-btn-sm" title={SOON}>
+                BUAT RENCANA BELAJAR
+              </button>
+            </div>
+            {lossError && (
+              <p className="sp-error" role="alert">
+                {lossError}
+              </p>
+            )}
           </section>
         </div>
 
@@ -600,9 +731,12 @@ export default function GymSession({
                   type="button"
                   className="sp-btn sp-btn-sm"
                   style={{ background: COLOR.peach }}
-                  title={SOON}
+                  disabled={lossAdded.includes(`q${reviewQ}`)}
+                  onClick={() =>
+                    addLoss(`q${reviewQ}`, rq.topic, `Dari Gym (${title}): ${rq.text.replace(/\s+/g, " ")}`)
+                  }
                 >
-                  TAMBAH KE MATERI LOSS
+                  {lossAdded.includes(`q${reviewQ}`) ? "SUDAH DI MATERI LOSS" : "TAMBAH KE MATERI LOSS"}
                 </button>
                 {at >= 0 && at < list.length - 1 ? (
                   <button
@@ -622,6 +756,11 @@ export default function GymSession({
                   </button>
                 )}
               </div>
+              {lossError && (
+                <p className="sp-error" role="alert">
+                  {lossError}
+                </p>
+              )}
             </section>
           </div>
         </div>
@@ -718,9 +857,12 @@ export default function GymSession({
                       type="button"
                       className="sp-btn sp-btn-sm"
                       style={{ background: COLOR.peach }}
-                      title={SOON}
+                      disabled={lossAdded.includes(`q${qIdx}`)}
+                      onClick={() =>
+                        addLoss(`q${qIdx}`, q.topic, `Dari Gym (${title}): ${q.text.replace(/\s+/g, " ")}`)
+                      }
                     >
-                      TAMBAH KE MATERI LOSS
+                      {lossAdded.includes(`q${qIdx}`) ? "SUDAH DI MATERI LOSS" : "TAMBAH KE MATERI LOSS"}
                     </button>
                   )}
                   <div className="sp-spacer" />
@@ -732,6 +874,11 @@ export default function GymSession({
                     LANJUT &gt;
                   </button>
                 </div>
+                {lossError && (
+                  <p className="sp-error" role="alert">
+                    {lossError}
+                  </p>
+                )}
               </>
             ) : (
               <div className="gs-actions">

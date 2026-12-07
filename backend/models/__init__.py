@@ -1,4 +1,19 @@
+from .catatan import (
+    CatatanAttachment,
+    CatatanMatkul,
+    CatatanNote,
+    CatatanPertemuan,
+    CatatanSticky,
+)
 from .gym import GymAttempt
 from .user import UserProfile
 
-__all__ = ["GymAttempt", "UserProfile"]
+__all__ = [
+    "CatatanAttachment",
+    "CatatanMatkul",
+    "CatatanNote",
+    "CatatanPertemuan",
+    "CatatanSticky",
+    "GymAttempt",
+    "UserProfile",
+]
