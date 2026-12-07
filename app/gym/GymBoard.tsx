@@ -1,69 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { COLOR, matkulLabel, type MatkulId } from "../data";
-import { resetProgress, useAiSets, useAllProgress } from "../lib/store";
-
-export type GymCard = {
-  slug: string;
-  matkul: MatkulId;
-  title: string;
-  sub: string;
-  level: string;
-  sourceId: string;
-  sourceTitle: string;
-  total: number;
-  ai?: boolean;
-};
+import { useEffect, useState } from "react";
+import { useAuth } from "../components/AuthProvider";
+import { COLOR } from "../data";
+import { listGymSets, type GymSetSummary } from "../lib/sources";
+import { resetProgress, useAllProgress } from "../lib/store";
 
 const GREEN = "#6bcb77";
 
-export default function GymBoard({ sets }: { sets: GymCard[] }) {
-  const progress = useAllProgress();
-  const aiSets = useAiSets();
+// Kunci progres per soal di browser. Ikut berubah kalau soalnya dibuat ulang,
+// jadi progres lama tidak terbawa ke soal baru.
+export const progressKey = (s: Pick<GymSetSummary, "slug" | "updatedAt">) =>
+  `${s.slug}@${new Date(s.updatedAt).getTime()}`;
 
-  const cards: GymCard[] = [
-    ...sets,
-    ...aiSets.map((s) => ({
-      slug: s.slug,
-      matkul: s.matkul,
-      title: s.title,
-      sub: `${s.questions.length} soal · dibuat AI`,
-      level: "CAMPURAN",
-      sourceId: s.sourceId,
-      sourceTitle: s.sourceTitle,
-      total: s.questions.length,
-      ai: true,
-    })),
-  ];
+type Loaded = { username: string; sets: GymSetSummary[]; error: string };
+
+export default function GymBoard() {
+  const { user, loading } = useAuth();
+  const username = user?.username ?? null;
+  const progress = useAllProgress();
+  const [state, setState] = useState<Loaded | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!username) return;
+    let cancelled = false;
+    listGymSets()
+      .then((sets) => {
+        if (!cancelled) setState({ username, sets, error: "" });
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setState({ username, sets: [], error: e.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [username, retry]);
+
+  // Tamu: GymSummary sudah menampilkan kartu MASUK.
+  if (!loading && !user) return null;
+
+  const current = state?.username === username ? state : null;
+  const sets = current?.sets ?? [];
 
   // Progres per kartu (soal yang sudah dijawab) dari penyimpanan browser.
-  // Statistik akun (minggu ini, akurasi, streak) ada di GymSummary.
-  const doneOf = (c: GymCard) =>
-    Object.keys(progress[c.slug] ?? {}).filter((k) => Number(k) < c.total).length;
+  const doneOf = (g: GymSetSummary) =>
+    Object.keys(progress[progressKey(g)] ?? {}).filter((k) => Number(k) < g.questionCount)
+      .length;
 
   return (
     <>
+      {current?.error && (
+        <p className="sp-error" role="alert">
+          {current.error}{" "}
+          <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={() => setRetry((n) => n + 1)}>
+            COBA LAGI
+          </button>
+        </p>
+      )}
+      {!current && (
+        <p className="sp-empty" role="status">
+          Memuat set soal...
+        </p>
+      )}
+
       <div className="sp-grid">
-        {cards.map((g) => {
+        {sets.map((g) => {
           const n = doneOf(g);
-          const full = g.total > 0 && n === g.total;
+          const full = g.questionCount > 0 && n === g.questionCount;
+          const key = progressKey(g);
           return (
             <article key={g.slug} className="sp-card gy-card">
               <div className="sp-chips">
                 <span className="sp-chip sp-fs14" style={{ background: COLOR.apricot }}>
-                  {matkulLabel(g.matkul)}
+                  {g.matkul.name}
                 </span>
                 <span className="sp-chip sp-fs14">{g.level}</span>
               </div>
               <h2 className="sp-card-title">{g.title}</h2>
-              <p className="sp-card-sub">{g.sub}</p>
+              <p className="sp-card-sub">
+                {g.questionCount} soal · {g.origin === "ai" ? "dibuat AI" : "dari source"}
+              </p>
               <p className="gy-source">
                 <span
                   className="sp-chip sp-fs13"
-                  style={{ background: g.ai ? COLOR.peach : COLOR.paper }}
+                  style={{ background: g.origin === "ai" ? COLOR.peach : COLOR.paper }}
                 >
-                  {g.ai ? "DIBUAT AI" : "DARI SOURCE"}
+                  {g.origin === "ai" ? "DIBUAT AI" : "DARI SOURCE"}
                 </span>
                 <Link href={`/source/${g.sourceId}`} className="gy-source-link">
                   {g.sourceTitle}
@@ -75,18 +99,18 @@ export default function GymBoard({ sets }: { sets: GymCard[] }) {
                   role="progressbar"
                   aria-label={`Progres ${g.title}`}
                   aria-valuemin={0}
-                  aria-valuemax={g.total}
+                  aria-valuemax={g.questionCount}
                   aria-valuenow={n}
                 >
                   <span
                     style={{
-                      width: `${g.total ? (n / g.total) * 100 : 0}%`,
+                      width: `${g.questionCount ? (n / g.questionCount) * 100 : 0}%`,
                       background: full ? GREEN : undefined,
                     }}
                   />
                 </div>
                 <span className="gy-count">
-                  {n}/{g.total} DIKERJAKAN
+                  {n}/{g.questionCount} DIKERJAKAN
                 </span>
               </div>
               {full ? (
@@ -95,7 +119,7 @@ export default function GymBoard({ sets }: { sets: GymCard[] }) {
                   className="sp-btn sp-tangerine"
                   aria-label={`Ulangi ${g.title} dari awal`}
                   // Progres lama dihapus dulu, lalu sesi dimulai dari soal 1.
-                  onClick={() => resetProgress(g.slug)}
+                  onClick={() => resetProgress(key)}
                 >
                   ULANGI
                 </Link>
@@ -114,12 +138,14 @@ export default function GymBoard({ sets }: { sets: GymCard[] }) {
 
         <article className="sp-card gy-new">
           <span className="sp-chip sp-fs14" style={{ background: COLOR.peach }}>
-            DIBUAT AI
+            DARI SOURCE
           </span>
-          <h2 className="sp-card-title">Soal baru dari Source</h2>
+          <h2 className="sp-card-title">
+            {current && sets.length === 0 ? "Belum ada set soal" : "Soal baru dari Source"}
+          </h2>
           <p className="sp-card-sub">
-            Unggah source atau buka source lalu klik BUAT SOAL GYM. AI akan menyusun soalnya di
-            sini.
+            Soal Gym hanya dibuat dari source milikmu. Unggah source, lalu buat soalnya dengan AI
+            atau impor berkas soal JSON di halaman source.
           </p>
           <Link href="/source" className="sp-btn sp-hot">
             + UNGGAH SOURCE

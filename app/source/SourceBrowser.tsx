@@ -1,179 +1,187 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ChipSelect, ChipTabs } from "../components/Controls";
+import { useEffect, useState } from "react";
+import { loginHref } from "../auth";
+import { useAuth } from "../components/AuthProvider";
+import { ChipSelect } from "../components/Controls";
+import { COLOR, FILE_COLOR } from "../data";
+import { listMatkul, type Matkul } from "../lib/catatan";
 import {
-  COLOR,
-  FILE_COLOR,
-  MATKUL,
-  SOURCES,
-  matkulLabel,
-  type FileType,
-  type MatkulId,
-  type SourceItem,
-} from "../data";
-import { aiSlug, useAiSets, useUserSources } from "../lib/store";
+  SOURCE_TYPES,
+  formatDate,
+  listSources,
+  type Source,
+  type SourceAccess,
+  type SourceType,
+} from "../lib/sources";
 import UploadModal from "./UploadModal";
-
-type Origin = SourceItem["origin"] | "saya";
-
-const ORIGINS: { value: Origin; label: string }[] = [
-  { value: "perpus", label: "PERPUS" },
-  { value: "kating", label: "KATING" },
-  { value: "saya", label: "UNGGAHAN SAYA" },
-];
-
-const MATKUL_OPTIONS = [
-  { value: "all", label: "SEMUA MATKUL" },
-  ...MATKUL.map((m) => ({ value: m.id, label: m.label })),
-] as { value: MatkulId | "all"; label: string }[];
 
 const TYPE_OPTIONS = [
   { value: "all", label: "TIPE: SEMUA" },
-  ...(["PDF", "DOCX", "PPT", "ZIP"] as const).map((t) => ({
-    value: t,
-    label: `TIPE: ${t}`,
-  })),
-] as { value: FileType | "all"; label: string }[];
+  ...SOURCE_TYPES.map((t) => ({ value: t, label: `TIPE: ${t}` })),
+] as { value: SourceType | "all"; label: string }[];
 
 const ACCESS_OPTIONS = [
   { value: "all", label: "AKSES: SEMUA" },
-  { value: "PUBLIK", label: "PUBLIK" },
   { value: "PRIVAT", label: "PRIVAT" },
-] as { value: SourceItem["access"] | "all"; label: string }[];
+  { value: "PUBLIK", label: "PUBLIK" },
+] as { value: SourceAccess | "all"; label: string }[];
 
-type Card = {
-  id: string;
-  type: FileType;
-  title: string;
-  sub: string;
-  matkul: MatkulId;
-  access: SourceItem["access"];
-  tag: string;
-};
+type Loaded = { username: string; sources: Source[]; matkul: Matkul[]; error: string };
 
 export default function SourceBrowser() {
-  const [origin, setOrigin] = useState<Origin>("kating");
-  const [matkul, setMatkul] = useState<MatkulId | "all">("all");
-  const [type, setType] = useState<FileType | "all">("all");
-  const [access, setAccess] = useState<SourceItem["access"] | "all">("all");
+  const { user, loading } = useAuth();
+  const username = user?.username ?? null;
+  const [state, setState] = useState<Loaded | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [matkul, setMatkul] = useState("all");
+  const [type, setType] = useState<SourceType | "all">("all");
+  const [access, setAccess] = useState<SourceAccess | "all">("all");
   const [uploading, setUploading] = useState(false);
-  const userSources = useUserSources();
-  const aiSets = useAiSets();
 
-  const all: Card[] =
-    origin === "saya"
-      ? userSources.map((s) => ({
-          id: s.id,
-          type: s.type,
-          title: s.title,
-          sub: `${matkulLabel(s.matkul)} · ${s.date}`,
-          matkul: s.matkul,
-          access: s.access,
-          tag: "UNGGAHAN",
-        }))
-      : SOURCES.filter((s) => s.origin === origin).map((s) => ({ ...s, id: String(s.id) }));
+  // Source dan daftar matkul (sama dengan Catatan) milik akun yang login.
+  useEffect(() => {
+    if (!username) return;
+    let cancelled = false;
+    Promise.all([listSources(), listMatkul()])
+      .then(([sources, matkulList]) => {
+        if (!cancelled) setState({ username, sources, matkul: matkulList, error: "" });
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setState({ username, sources: [], matkul: [], error: e.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [username, retry]);
 
-  const items = all.filter(
+  if (!loading && !user) {
+    return (
+      <section className="sp-card sp-card-paper gym-note">
+        <div className="gym-note-copy">
+          <p className="gym-note-title">SOURCE TERSIMPAN DI AKUNMU</p>
+          <p className="sp-card-sub">
+            Masuk dengan SSO UI untuk mengunggah materi per mata kuliah dan membuat soal Gym
+            dari materi itu.
+          </p>
+        </div>
+        <Link href={loginHref("/source")} className="sp-btn sp-hot">
+          MASUK
+        </Link>
+      </section>
+    );
+  }
+
+  const current = state?.username === username ? state : null;
+  const sources = current?.sources ?? [];
+  const catalog = current?.matkul ?? [];
+
+  const matkulOptions = [
+    { value: "all", label: "SEMUA MATKUL" },
+    ...catalog.map((m) => ({ value: String(m.id), label: m.name })),
+  ];
+
+  const items = sources.filter(
     (s) =>
-      (matkul === "all" || s.matkul === matkul) &&
+      (matkul === "all" || String(s.matkul.id) === matkul) &&
       (type === "all" || s.type === type) &&
       (access === "all" || s.access === access),
   );
 
+  function upsertMatkul(m: Matkul) {
+    setState((prev) =>
+      prev && !prev.matkul.some((x) => x.id === m.id) ? { ...prev, matkul: [...prev.matkul, m] } : prev,
+    );
+  }
+
   return (
     <>
       <div className="sp-row">
-        <ChipTabs
-          label="Asal file"
-          options={ORIGINS}
-          value={origin}
-          onChange={setOrigin}
-          activeColor={COLOR.hot}
-          idleColor={COLOR.paper}
-        />
+        <span className="sp-chip sp-fs20" style={{ background: COLOR.hot }}>
+          SOURCE SAYA{current ? ` · ${sources.length}` : ""}
+        </span>
         <div className="sp-spacer" />
         <button
           type="button"
           className="sp-btn sp-btn-lg sp-tangerine"
           aria-haspopup="dialog"
+          disabled={!current || catalog.length === 0}
           onClick={() => setUploading(true)}
         >
-          + UPLOAD (PRIVAT / PUBLIK)
+          + UPLOAD SOURCE
         </button>
       </div>
 
       <div className="sp-row sp-row-tight">
-        <span className="sp-chip sp-fs16 sp-white">FASILKOM</span>
-        <span className="sp-chip sp-fs16 sp-white">SEMESTER 1</span>
-        <ChipSelect
-          label="Mata kuliah"
-          options={MATKUL_OPTIONS}
-          value={matkul}
-          onChange={setMatkul}
-        />
-        <ChipSelect
-          label="Tipe file"
-          options={TYPE_OPTIONS}
-          value={type}
-          onChange={setType}
-        />
-        <ChipSelect
-          label="Akses"
-          options={ACCESS_OPTIONS}
-          value={access}
-          onChange={setAccess}
-        />
+        <ChipSelect label="Mata kuliah" options={matkulOptions} value={matkul} onChange={setMatkul} />
+        <ChipSelect label="Tipe file" options={TYPE_OPTIONS} value={type} onChange={setType} />
+        <ChipSelect label="Akses" options={ACCESS_OPTIONS} value={access} onChange={setAccess} />
       </div>
 
-      {items.length === 0 ? (
+      {current?.error ? (
+        <p className="sp-error" role="alert">
+          {current.error}{" "}
+          <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={() => setRetry((n) => n + 1)}>
+            COBA LAGI
+          </button>
+        </p>
+      ) : !current ? (
+        <p className="sp-empty" role="status">
+          Memuat source...
+        </p>
+      ) : items.length === 0 ? (
         <p className="sp-empty">
-          {origin === "saya" && all.length === 0
-            ? "Kamu belum mengunggah source. Klik + UPLOAD untuk menambahkan."
-            : "Belum ada file yang cocok dengan filter ini."}
+          {sources.length === 0
+            ? "Kamu belum punya source. Klik + UPLOAD SOURCE untuk mengunggah materi pertama."
+            : "Belum ada source yang cocok dengan filter ini."}
         </p>
       ) : (
         <div className="sp-grid">
-          {items.map((s) => {
-            const hasAi = aiSets.some((g) => g.slug === aiSlug(s.id));
-            return (
-              <article key={s.id} className="sp-card">
-                <span
-                  className="sp-chip sp-fs14"
-                  style={{ background: FILE_COLOR[s.type] }}
-                >
-                  {s.type}
-                </span>
-                <h2 className="sp-card-title">
-                  <Link href={`/source/${s.id}`} className="sr-card-link">
-                    {s.title}
-                  </Link>
-                </h2>
-                <p className="sp-card-sub">{s.sub}</p>
-                <div className="sp-chips">
-                  <span className="sp-chip sp-fs14">{s.access}</span>
-                  <span className="sp-chip sp-fs14">{s.tag}</span>
-                  {hasAi && (
-                    <span className="sp-chip sp-fs14" style={{ background: COLOR.peach }}>
-                      ADA SOAL AI
-                    </span>
-                  )}
-                </div>
-                <Link
-                  href={`/source/${s.id}`}
-                  className="sp-btn sp-btn-sm sp-paper"
-                  aria-label={`Baca ${s.title}`}
-                >
-                  BACA &gt;
+          {items.map((s) => (
+            <article key={s.id} className="sp-card">
+              <span className="sp-chip sp-fs14" style={{ background: FILE_COLOR[s.type] }}>
+                {s.type}
+              </span>
+              <h2 className="sp-card-title">
+                <Link href={`/source/${s.id}`} className="sr-card-link">
+                  {s.title}
                 </Link>
-              </article>
-            );
-          })}
+              </h2>
+              <p className="sp-card-sub">
+                {s.matkul.name} · {formatDate(s.createdAt)}
+              </p>
+              <div className="sp-chips">
+                <span className="sp-chip sp-fs14">{s.access}</span>
+                {s.gymSet && (
+                  <span className="sp-chip sp-fs14" style={{ background: COLOR.peach }}>
+                    {s.gymSet.questionCount} SOAL GYM
+                  </span>
+                )}
+              </div>
+              <Link
+                href={`/source/${s.id}`}
+                className="sp-btn sp-btn-sm sp-paper"
+                aria-label={`Baca ${s.title}`}
+              >
+                BACA &gt;
+              </Link>
+            </article>
+          ))}
         </div>
       )}
 
-      {uploading && <UploadModal onClose={() => setUploading(false)} />}
+      {uploading && username && (
+        <UploadModal
+          username={username}
+          catalog={catalog}
+          onCatalog={upsertMatkul}
+          onClose={() => {
+            setUploading(false);
+            setRetry((n) => n + 1);
+          }}
+        />
+      )}
     </>
   );
 }

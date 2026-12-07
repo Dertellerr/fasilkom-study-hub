@@ -2422,6 +2422,15 @@ button.gs-opt:focus-visible,
   font-size: 16px;
 }
 
+.su-matkul {
+  align-items: center;
+}
+
+.su-grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .su-form .sp-error:empty {
   display: none;
 }

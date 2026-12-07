@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { loginHref } from "../../auth";
 import { useAuth } from "../../components/AuthProvider";
 import Panda from "../../components/Panda";
-import { COLOR, type MatkulId } from "../../data";
+import { COLOR } from "../../data";
 import { apiUrl } from "../../lib/api";
 import { addLossNote } from "../../lib/catatan";
 import { callAi, now, saveAnswer, type Progress } from "../../lib/store";
@@ -127,6 +127,7 @@ function fromProgress(initial: Progress, count: number) {
 
 export default function GymSession({
   slug,
+  progressKey,
   title,
   matkulId,
   matkul,
@@ -134,8 +135,11 @@ export default function GymSession({
   initial,
 }: {
   slug: string;
+  /** Kunci progres per soal di browser (berganti kalau soal dibuat ulang). */
+  progressKey: string;
   title: string;
-  matkulId: MatkulId;
+  /** Kode matkul akun (mis. "kalkulus1"), untuk MATERI LOSS di Catatan. */
+  matkulId: string;
   matkul: string;
   questions: Question[];
   initial: Progress;
@@ -314,7 +318,7 @@ export default function GymSession({
       [qIdx]: { choice: selected, status: ok ? "benar" : "salah" },
     });
     // Progres tersimpan di browser supaya kartu set di halaman Gym ikut berubah.
-    saveAnswer(slug, qIdx, selected, ok);
+    saveAnswer(progressKey, qIdx, selected, ok);
     setStreak(ok ? streak + 1 : 0);
     setHint(false);
   }

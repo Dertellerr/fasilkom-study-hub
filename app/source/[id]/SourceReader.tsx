@@ -2,112 +2,183 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { loginHref } from "../../auth";
+import AuthStatus from "../../components/AuthStatus";
+import { useAuth } from "../../components/AuthProvider";
+import LockedLink from "../../components/LockedLink";
 import Panda from "../../components/Panda";
-import { COLOR, FILE_COLOR, matkulLabel } from "../../data";
-import { userSourceInfo, type SourceInfo } from "../../lib/sources";
+import { COLOR, FILE_COLOR } from "../../data";
 import {
-  aiSlug,
-  callAi,
-  deleteAiSet,
-  deleteUserSource,
-  downloadBlob,
-  generateAiSet,
-  updateUserSourceContent,
-  useAiSets,
-  useHydrated,
-  useUserSources,
-} from "../../lib/store";
+  deleteSource,
+  downloadSourceFile,
+  formatDate,
+  formatSize,
+  getSource,
+  readQuestionFile,
+  saveGymSet,
+  updateSource,
+  type Source,
+} from "../../lib/sources";
+import { callAi } from "../../lib/store";
+import { generateGymSet, outlineOf } from "../gymSet";
 
-const SOON = "Segera hadir";
-const SKELETON = [100, 94, 97, 72];
+type Loaded = { key: string; source: Source | null; error: string };
 
-/* ---------- Pembungkus: source bawaan atau unggahan ---------- */
+/* ---------- Pembungkus: muat source milik akun ---------- */
 
-export default function SourceReader({
-  source,
-  userId,
-}: {
-  source?: SourceInfo;
-  userId?: string;
-}) {
-  const hydrated = useHydrated();
-  const userSources = useUserSources();
-  const own = userId ? userSources.find((s) => s.id === userId) : undefined;
-  const info = source ?? (own ? userSourceInfo(own) : undefined);
+export default function SourceReader({ sourceId }: { sourceId: number }) {
+  const { user, loading } = useAuth();
+  const [state, setState] = useState<Loaded | null>(null);
+  const key = user ? `${user.username}#${sourceId}` : "";
 
-  if (!info) {
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    getSource(sourceId)
+      .then((source) => {
+        if (!cancelled) setState({ key, source, error: "" });
+      })
+      .catch((e: Error & { status?: number }) => {
+        if (cancelled) return;
+        setState({
+          key,
+          source: null,
+          error: e.status === 404 ? "Source ini tidak ada di akunmu." : e.message,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, sourceId]);
+
+  const current = state?.key === key ? state : null;
+  const guest = !loading && !user;
+
+  if (!current?.source) {
     return (
       <main className="sp-page">
         <div className="sp-content">
           <p className="sp-empty" role="status">
-            {hydrated
-              ? "Source ini tidak ada di browser ini. Mungkin sudah dihapus atau diunggah di perangkat lain."
-              : "Membuka source..."}
+            {guest ? "Masuk dulu untuk membuka source milikmu." : current?.error || "Membuka source..."}
           </p>
-          {hydrated && (
-            <Link href="/source" className="sp-btn sp-paper">
-              &lt; KEMBALI KE SOURCE
+          {guest ? (
+            <Link href={loginHref(`/source/${sourceId}`)} className="sp-btn sp-hot">
+              MASUK
             </Link>
+          ) : (
+            current?.error && (
+              <Link href="/source" className="sp-btn sp-paper">
+                &lt; KEMBALI KE SOURCE
+              </Link>
+            )
           )}
         </div>
         <div className="sp-grass" />
       </main>
     );
   }
-  return <ReaderView key={info.id} info={info} />;
+
+  return (
+    <ReaderView
+      key={current.source.id}
+      source={current.source}
+      onChange={(source) => setState({ key, source, error: "" })}
+    />
+  );
 }
 
 /* ---------- Tampilan baca ---------- */
 
-function ReaderView({ info }: { info: SourceInfo }) {
+function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source) => void }) {
   const router = useRouter();
-  const aiSets = useAiSets();
-  const aiSet = aiSets.find((s) => s.slug === aiSlug(info.id));
+  const importRef = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(0);
-  const [gen, setGen] = useState<"idle" | "loading" | "done">("idle");
-  const [genError, setGenError] = useState("");
+  const [gen, setGen] = useState<"" | "ai" | "import">("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(info.content);
-  const [fileMissing, setFileMissing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(source.title);
+  const [draft, setDraft] = useState(source.content);
+  const [saving, setSaving] = useState(false);
 
-  const minutes = Math.max(
-    3,
-    info.content ? Math.round(info.content.split(/\s+/).length / 200) : info.outline.length * 2,
-  );
-  const paragraphs = info.content.split(/\n\s*\n/).filter((p) => p.trim());
+  // Index blok = anchor daftar isi (outlineOf memakai pemisah yang sama).
+  const blocks = source.content.split(/\n\s*\n/);
+  const hasText = source.content.trim().length > 0;
+  const sections = outlineOf(source.content);
+  const words = source.content.trim() ? source.content.trim().split(/\s+/).length : 0;
+  const minutes = Math.max(1, Math.round(words / 200));
+  const gymSet = source.gymSet;
 
-  async function makeQuestions(src: SourceInfo) {
-    setGen("loading");
-    setGenError("");
+  function setGym(next: Source["gymSet"]) {
+    onChange({ ...source, gymSet: next });
+  }
+
+  async function makeWithAi() {
+    setGen("ai");
+    setError("");
+    setStatus("");
     try {
-      await generateAiSet(src);
-      setGen("done");
+      const set = await generateGymSet(source.id, source);
+      setGym({ slug: set.slug, title: set.title, questionCount: set.questionCount, origin: set.origin });
+      setStatus(`${set.questionCount} soal AI sudah masuk ke Soal / Gym.`);
     } catch (e) {
-      setGen("idle");
-      setGenError((e as Error).message);
+      setError((e as Error).message);
+    } finally {
+      setGen("");
     }
   }
 
-  function saveEdit() {
-    if (!info.user) return;
-    const updated = { ...info, content: draft };
-    updateUserSourceContent(info.id, draft);
-    setEditing(false);
-    // Isi source berubah: soal AI yang sudah ada dibuat ulang supaya sesuai.
-    if (aiSet && draft !== info.content) void makeQuestions(updated);
+  async function importJson(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setGen("import");
+    setError("");
+    setStatus("");
+    try {
+      const parsed = await readQuestionFile(file);
+      const set = await saveGymSet(source.id, { ...parsed, origin: "manual" });
+      setGym({ slug: set.slug, title: set.title, questionCount: set.questionCount, origin: set.origin });
+      setStatus(`${set.questionCount} soal dari ${file.name} sudah masuk ke Soal / Gym.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setGen("");
+    }
   }
 
-  function removeSource() {
-    if (!window.confirm(`Hapus "${info.title}" dari browser ini?`)) return;
-    deleteUserSource(info.id);
-    if (aiSet) deleteAiSet(aiSet.slug);
-    router.push("/source");
+  async function saveEdit() {
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await updateSource(source.id, { title: draftTitle.trim(), content: draft });
+      onChange(updated);
+      setEditing(false);
+      if (gymSet && draft.trim() !== source.content.trim()) {
+        setStatus("Isi tersimpan. Soal Gym tidak berubah otomatis; buat ulang kalau perlu.");
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  async function download() {
-    if (!info.fileId || !info.fileName) return;
-    setFileMissing(!(await downloadBlob(info.fileId, info.fileName)));
+  async function removeSource() {
+    if (!window.confirm(`Hapus "${source.title}" beserta berkas dan soal Gym-nya?`)) return;
+    setError("");
+    try {
+      await deleteSource(source.id);
+      router.push("/source");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  function download() {
+    setError("");
+    downloadSourceFile(source).catch((e: Error) => setError(e.message));
   }
 
   return (
@@ -120,12 +191,10 @@ function ReaderView({ info }: { info: SourceInfo }) {
           SOURCE TERDAHULU
         </p>
         <div className="sp-spacer" />
-        <Link href="/kalender" className="sp-btn sp-white">
+        <LockedLink href="/kalender" className="sp-btn sp-white">
           KALENDER
-        </Link>
-        <Link href="/login" className="sp-btn sp-hot">
-          MASUK
-        </Link>
+        </LockedLink>
+        <AuthStatus variant="sub" />
       </header>
 
       <div className="sp-content">
@@ -136,46 +205,46 @@ function ReaderView({ info }: { info: SourceInfo }) {
               <h2 id="sr-toc" className="gs-panel-title gs-fs18">
                 DAFTAR ISI
               </h2>
-              <ol>
-                {info.outline.map((h, i) => (
-                  <li key={h}>
-                    <a
-                      href={`#bagian-${i + 1}`}
-                      className="sr-toc-link"
-                      aria-current={active === i ? "location" : undefined}
-                      onClick={() => setActive(i)}
-                    >
-                      {i + 1}. {h}
-                    </a>
-                  </li>
-                ))}
-              </ol>
+              {!hasText ? (
+                <p className="sr-muted sr-small">Belum ada teks materi.</p>
+              ) : (
+                <ol>
+                  {(sections.length ? sections : [{ id: "bagian-0", title: "Isi Materi", index: 0 }]).map(
+                    (s, i) => (
+                      <li key={s.id + s.title}>
+                        <a
+                          href={`#${s.id}`}
+                          className="sr-toc-link"
+                          aria-current={active === i ? "location" : undefined}
+                          onClick={() => setActive(i)}
+                        >
+                          {i + 1}. {s.title}
+                        </a>
+                      </li>
+                    ),
+                  )}
+                </ol>
+              )}
             </nav>
             <section className="gs-panel gs-panel-paper sr-attach" aria-labelledby="sr-lampiran">
               <h2 id="sr-lampiran" className="gs-panel-title gs-fs18">
                 LAMPIRAN
               </h2>
-              <span className="sp-chip sp-fs14" style={{ background: FILE_COLOR[info.type] }}>
-                {info.type}
+              <span className="sp-chip sp-fs14" style={{ background: FILE_COLOR[source.type] }}>
+                {source.type}
               </span>
-              {info.user && !info.fileId ? (
-                <p className="sr-file sr-muted">Tidak ada berkas yang dilampirkan.</p>
-              ) : (
+              {source.file ? (
                 <>
                   <p className="sr-file">
-                    {info.fileName ?? `${info.title}.${info.type.toLowerCase()}`}
+                    {source.file.name} · {formatSize(source.file.size)}
                   </p>
-                  <button
-                    type="button"
-                    className="sp-btn sp-btn-sm sp-white"
-                    title={info.fileId ? undefined : SOON}
-                    onClick={info.fileId ? download : undefined}
-                  >
+                  <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={download}>
                     UNDUH
                   </button>
                 </>
+              ) : (
+                <p className="sr-file sr-muted">Tidak ada berkas yang dilampirkan.</p>
               )}
-              {fileMissing && <p className="sp-error">Berkas tidak ditemukan di browser ini.</p>}
             </section>
           </aside>
 
@@ -183,22 +252,32 @@ function ReaderView({ info }: { info: SourceInfo }) {
           <article className="sr-article">
             <div className="sp-chips">
               <span className="sp-chip sp-fs14" style={{ background: COLOR.apricot }}>
-                {matkulLabel(info.matkul)}
+                {source.matkul.name}
               </span>
               <span className="sp-chip sp-fs14" style={{ background: COLOR.peach }}>
-                {info.type}
+                {source.type}
               </span>
-              <span className="sp-chip sp-fs14">{info.tag}</span>
-              <span className="sp-chip sp-fs14">{info.access}</span>
+              <span className="sp-chip sp-fs14">{source.access}</span>
             </div>
-            <h1 className="sr-h1">{info.title}</h1>
+            <h1 className="sr-h1">{source.title}</h1>
             <p className="sr-meta">
-              Diunggah oleh {info.uploader} · {info.date} · {minutes} menit baca
+              Diunggah oleh kamu · {formatDate(source.createdAt)}
+              {words > 0 && ` · ${minutes} menit baca`}
             </p>
             <hr className="sr-rule" />
 
             {editing ? (
               <div className="sr-edit">
+                <label className="sp-label" htmlFor="sr-judul">
+                  JUDUL
+                </label>
+                <input
+                  id="sr-judul"
+                  className="sp-input su-input"
+                  value={draftTitle}
+                  maxLength={120}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                />
                 <label className="sp-label" htmlFor="sr-draft">
                   ISI MATERI
                 </label>
@@ -206,14 +285,10 @@ function ReaderView({ info }: { info: SourceInfo }) {
                   id="sr-draft"
                   className="sp-input sr-textarea"
                   value={draft}
+                  maxLength={200000}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Tempel atau ketik isi materi di sini. Pisahkan paragraf dengan baris kosong."
                 />
-                {aiSet && (
-                  <p className="sp-hint">
-                    Soal AI dari source ini akan dibuat ulang setelah isinya disimpan.
-                  </p>
-                )}
                 <div className="gs-actions">
                   <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={removeSource}>
                     HAPUS SOURCE
@@ -222,65 +297,53 @@ function ReaderView({ info }: { info: SourceInfo }) {
                   <button
                     type="button"
                     className="sp-btn sp-btn-sm sp-paper"
+                    disabled={saving}
                     onClick={() => {
-                      setDraft(info.content);
+                      setDraft(source.content);
+                      setDraftTitle(source.title);
                       setEditing(false);
                     }}
                   >
                     BATAL
                   </button>
-                  <button type="button" className="sp-btn sp-btn-sm sp-hot" onClick={saveEdit}>
-                    SIMPAN
+                  <button
+                    type="button"
+                    className="sp-btn sp-btn-sm sp-hot"
+                    disabled={saving || !draftTitle.trim()}
+                    onClick={saveEdit}
+                  >
+                    {saving ? "MENYIMPAN..." : "SIMPAN"}
                   </button>
                 </div>
               </div>
-            ) : paragraphs.length > 0 ? (
-              <section className="sr-section" id="bagian-1">
-                {paragraphs.map((p, i) => (
-                  <p key={i} className="sr-text">
-                    {p}
-                  </p>
-                ))}
+            ) : hasText ? (
+              <section className="sr-section">
+                {blocks.map((p, i) =>
+                  p.trim() ? (
+                    <p key={i} id={`bagian-${i}`} className="sr-text">
+                      {p.trim()}
+                    </p>
+                  ) : null,
+                )}
               </section>
             ) : (
-              info.outline.map((h, i) => (
-                <section key={h} className="sr-section" id={`bagian-${i + 1}`}>
-                  <h2 className="sr-h2">
-                    {i + 1}. {h}
-                  </h2>
-                  <p className="sr-muted">
-                    Isi bagian ini menyusul. Sementara ini baru kerangka materi.
-                  </p>
-                  <div className="sr-skeleton" aria-hidden="true">
-                    {SKELETON.map((w, k) => (
-                      <span key={k} style={{ width: `${(w + i * 7 + k * 3) % 40 + 60}%` }} />
-                    ))}
-                  </div>
-                  {i === 1 && (
-                    <div className="sr-example">
-                      <span className="sp-chip sp-fs14" style={{ background: COLOR.apricot }}>
-                        CONTOH
-                      </span>
-                      <div className="sr-skeleton" aria-hidden="true">
-                        <span style={{ width: "88%" }} />
-                        <span style={{ width: "64%" }} />
-                      </div>
-                    </div>
-                  )}
-                </section>
-              ))
+              <p className="sr-muted">
+                Teks materi belum ada (berkasnya mungkin hasil scan). Klik EDIT untuk menempel isi
+                materinya supaya bisa dibaca, ditanyakan ke AI, dan dibuat soal.
+              </p>
             )}
 
-            {info.user && !editing && (
+            {!editing && (
               <button
                 type="button"
                 className="sp-btn sp-btn-sm sp-paper sr-edit-btn"
                 onClick={() => {
-                  setDraft(info.content);
+                  setDraft(source.content);
+                  setDraftTitle(source.title);
                   setEditing(true);
                 }}
               >
-                EDIT ISI
+                EDIT / HAPUS
               </button>
             )}
 
@@ -290,36 +353,54 @@ function ReaderView({ info }: { info: SourceInfo }) {
                 &lt; KEMBALI
               </Link>
               <div className="sp-spacer" />
-              {aiSet && gen !== "loading" && (
-                <Link href={`/gym/${aiSet.slug}`} className="sp-btn sp-btn-sm sp-tangerine">
-                  LIHAT DI GYM ({aiSet.questions.length} SOAL)
+              {gymSet && !gen && (
+                <Link href={`/gym/${gymSet.slug}`} className="sp-btn sp-btn-sm sp-tangerine">
+                  LIHAT DI GYM ({gymSet.questionCount} SOAL)
                 </Link>
               )}
               <button
                 type="button"
-                className="sp-btn sp-btn-sm sp-hot"
-                disabled={gen === "loading"}
-                onClick={() => makeQuestions(info)}
+                className="sp-btn sp-btn-sm sp-white"
+                disabled={!!gen}
+                title="Berkas .json berisi { title, questions: [...] }"
+                onClick={() => importRef.current?.click()}
               >
-                {gen === "loading"
+                {gen === "import" ? "MENGIMPOR..." : "IMPOR SOAL (JSON)"}
+              </button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".json,application/json"
+                className="sp-visually-hidden"
+                tabIndex={-1}
+                aria-label="Pilih berkas soal JSON"
+                onChange={importJson}
+              />
+              <button
+                type="button"
+                className="sp-btn sp-btn-sm sp-hot"
+                disabled={!!gen || !hasText}
+                onClick={makeWithAi}
+              >
+                {gen === "ai"
                   ? "AI SEDANG MEMBUAT SOAL..."
-                  : aiSet
-                    ? "BUAT ULANG SOAL GYM"
-                    : "BUAT SOAL GYM DARI SOURCE INI >"}
+                  : gymSet
+                    ? "BUAT ULANG DENGAN AI"
+                    : "BUAT SOAL GYM DENGAN AI >"}
               </button>
             </div>
             <p className="sr-status" role="status">
-              {gen === "done" && "Soal baru sudah masuk ke Soal / Gym dengan label DARI SOURCE."}
+              {status}
             </p>
-            {genError && (
+            {error && (
               <p className="sp-error" role="alert">
-                {genError}
+                {error}
               </p>
             )}
           </article>
 
           {/* Kanan: tanya AI */}
-          <AiChat info={info} section={info.outline[active]} />
+          <AiChat source={source} section={sections[active]?.title} />
         </div>
       </div>
 
@@ -332,7 +413,7 @@ function ReaderView({ info }: { info: SourceInfo }) {
 
 type Msg = { role: "user" | "assistant"; content: string; error?: boolean };
 
-function AiChat({ info, section }: { info: SourceInfo; section?: string }) {
+function AiChat({ source, section }: { source: Source; section?: string }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
@@ -348,7 +429,9 @@ function AiChat({ info, section }: { info: SourceInfo; section?: string }) {
     ["RANGKUM MATERI", "Rangkum materi ini dalam poin-poin singkat."],
     [
       "JELASKAN ULANG",
-      `Jelaskan ulang bagian "${section ?? info.outline[0]}" dengan bahasa yang lebih sederhana.`,
+      section
+        ? `Jelaskan ulang bagian "${section}" dengan bahasa yang lebih sederhana.`
+        : "Jelaskan ulang inti materi ini dengan bahasa yang lebih sederhana.",
     ],
     ["BUAT 5 SOAL", "Buatkan 5 soal latihan singkat dari materi ini beserta jawabannya."],
   ] as const;
@@ -363,19 +446,16 @@ function AiChat({ info, section }: { info: SourceInfo; section?: string }) {
     try {
       const { reply } = await callAi<{ reply: string }>("chat", {
         source: {
-          title: info.title,
-          matkul: matkulLabel(info.matkul),
-          outline: info.outline,
-          content: info.content,
+          title: source.title,
+          matkul: source.matkul.name,
+          outline: outlineOf(source.content).map((s) => s.title),
+          content: source.content,
         },
         messages: history.map(({ role, content }) => ({ role, content })),
       });
       setMessages((m) => [...m, { role: "assistant", content: reply }]);
     } catch (e) {
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", content: (e as Error).message, error: true },
-      ]);
+      setMessages((m) => [...m, { role: "assistant", content: (e as Error).message, error: true }]);
     } finally {
       setPending(false);
     }
@@ -402,7 +482,7 @@ function AiChat({ info, section }: { info: SourceInfo; section?: string }) {
       <div className="sr-chat-list" ref={listRef} aria-live="polite">
         {messages.length === 0 && (
           <p className="sr-bubble sr-ai">
-            Halo! Aku bisa merangkum, menjelaskan ulang, atau membuat soal dari &ldquo;{info.title}
+            Halo! Aku bisa merangkum, menjelaskan ulang, atau membuat soal dari &ldquo;{source.title}
             &rdquo;.
           </p>
         )}
