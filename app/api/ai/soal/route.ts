@@ -1,8 +1,21 @@
 // Buat soal Gym pilihan ganda dari satu Source.
-import { AiError, PLAIN_TEXT_RULE, aiRoute, askClaude, clip, readBody } from "../../../lib/ai";
+// Butuh OPENROUTER_API_KEY (atau ANTHROPIC_API_KEY) di .env.local. Petunjuk: app/lib/ai.ts.
+import {
+  AiError,
+  PLAIN_TEXT_RULE,
+  aiRoute,
+  askClaude,
+  clip,
+  readBody,
+} from "../../../lib/ai";
 
 type Body = {
-  source?: { title?: string; matkul?: string; outline?: string[]; content?: string };
+  source?: {
+    title?: string;
+    matkul?: string;
+    outline?: string[];
+    content?: string;
+  };
 };
 
 type RawQuestion = {
@@ -32,13 +45,31 @@ const SCHEMA = {
           options: {
             type: "array",
             items: { type: "string" },
-            description: "Tepat 4 pilihan jawaban, tanpa huruf A/B/C/D di depannya",
+            description:
+              "Tepat 4 pilihan jawaban, tanpa huruf A/B/C/D di depannya",
           },
-          answer: { type: "integer", description: "Indeks jawaban benar, 0 sampai 3" },
-          hint: { type: "string", description: "Petunjuk satu kalimat tanpa membocorkan jawaban" },
-          explanation: { type: "string", description: "Pembahasan 1-3 kalimat" },
+          answer: {
+            type: "integer",
+            description: "Indeks jawaban benar, 0 sampai 3",
+          },
+          hint: {
+            type: "string",
+            description: "Petunjuk satu kalimat tanpa membocorkan jawaban",
+          },
+          explanation: {
+            type: "string",
+            description: "Pembahasan 1-3 kalimat",
+          },
         },
-        required: ["topic", "level", "text", "options", "answer", "hint", "explanation"],
+        required: [
+          "topic",
+          "level",
+          "text",
+          "options",
+          "answer",
+          "hint",
+          "explanation",
+        ],
         additionalProperties: false,
       },
     },
@@ -109,7 +140,8 @@ export async function POST(request: Request) {
         explanation: clip(q.explanation, 1000),
       }));
 
-    if (questions.length === 0) throw new AiError("AI belum berhasil membuat soal. Coba lagi.", 502);
+    if (questions.length === 0)
+      throw new AiError("AI belum berhasil membuat soal. Coba lagi.", 502);
     return { questions };
   });
 }
