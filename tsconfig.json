@@ -23,6 +23,7 @@
     }
   },
   "include": [
+    // ada edzar di sini
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
