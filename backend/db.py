@@ -20,7 +20,7 @@ import logging
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -101,6 +101,29 @@ def get_session_factory() -> sessionmaker[Session]:
     return _session_factory
 
 
+def ensure_schema_columns(engine: Engine) -> None:
+    """Tambahkan kolom baru ke tabel lama yang sudah terlanjur dibuat.
+
+    ``create_all`` hanya membuat tabel yang belum ada, jadi kolom yang
+    ditambahkan pada rilis berikutnya (mis. ``tasks.submission_status``)
+    harus dimigrasikan manual ke database lama.
+    """
+
+    inspector = inspect(engine)
+    if not inspector.has_table("tasks"):
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("tasks")}
+    if "submission_status" in columns:
+        return
+
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE tasks ADD COLUMN submission_status VARCHAR(32)")
+        )
+    logger.info("Kolom tasks.submission_status ditambahkan ke skema lama.")
+
+
 def init_db() -> None:
     """Buat tabel yang belum ada. Aman dipanggil berulang kali."""
 
@@ -110,6 +133,7 @@ def init_db() -> None:
 
     engine = get_engine()
     Base.metadata.create_all(bind=engine)
+    ensure_schema_columns(engine)
     logger.info(
         "Skema database siap: %s",
         engine.url.render_as_string(hide_password=True),

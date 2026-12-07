@@ -12,25 +12,32 @@ export type TaskDraft = {
 
 export default function TaskModal({
   initialMatkul,
+  matkulOptions,
   saving,
   error,
   onClose,
   onSubmit,
 }: {
   initialMatkul?: string;
+  /** Sama dengan opsi filter matkul di papan (termasuk kelas dari SCELE). */
+  matkulOptions?: string[];
   saving: boolean;
   error: string | null;
   onClose: () => void;
   onSubmit: (draft: TaskDraft) => void;
 }) {
+  const fallbackOptions = MATKUL.map((item) => item.label);
+  const options =
+    matkulOptions && matkulOptions.length > 0
+      ? matkulOptions
+      : fallbackOptions;
   const initialValue =
     initialMatkul && initialMatkul !== "all"
       ? initialMatkul
-      : (MATKUL[0]?.label ?? "");
-  const matkulOptions = MATKUL.map((item) => item.label);
-  if (initialValue && !matkulOptions.includes(initialValue)) {
-    matkulOptions.unshift(initialValue);
-  }
+      : (options[0] ?? "");
+  const mergedOptions = options.includes(initialValue)
+    ? options
+    : [initialValue, ...options];
 
   const [matkul, setMatkul] = useState(initialValue);
   const [title, setTitle] = useState("");
@@ -94,7 +101,7 @@ export default function TaskModal({
               disabled={saving}
               required
             >
-              {matkulOptions.map((label) => (
+              {mergedOptions.map((label) => (
                 <option key={label} value={label}>
                   {label}
                 </option>

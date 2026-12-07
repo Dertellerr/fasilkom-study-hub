@@ -165,6 +165,28 @@ def test_fetch_assignments_direct_moodle_login() -> None:
 
         if request.url.path == "/lib/ajax/service.php":
             assert request.url.params.get("sesskey") == "sesskey-123"
+            if request.url.params.get("info") == (
+                "mod_assign_get_submission_status"
+            ):
+                payload = json.loads(request.content)
+                assert payload[0]["args"] == {"assignid": 55}
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "error": False,
+                            "data": {
+                                "lastattempt": {
+                                    "submission": {
+                                        "status": "submitted",
+                                        "timemodified": _timestamp(2026, 12, 9)
+                                        - 86400,
+                                    }
+                                }
+                            },
+                        }
+                    ],
+                )
             payload = json.loads(request.content)
             assert payload[0]["methodname"] == (
                 "core_calendar_get_action_events_by_timesort"
@@ -198,6 +220,7 @@ def test_fetch_assignments_direct_moodle_login() -> None:
 
     assert len(assignments) == 1
     assert assignments[0].deadline == date(2026, 12, 9)
+    assert assignments[0].submission_status == "on_time"
 
 
 def test_fetch_assignments_follows_cas_when_scele_redirects() -> None:
@@ -236,6 +259,28 @@ def test_fetch_assignments_follows_cas_when_scele_redirects() -> None:
             if request.url.path == "/my/":
                 return httpx.Response(200, text=dashboard)
             if request.url.path == "/lib/ajax/service.php":
+                if request.url.params.get("info") == (
+                    "mod_assign_get_submission_status"
+                ):
+                    return httpx.Response(
+                        200,
+                        json=[
+                            {
+                                "error": False,
+                                "data": {
+                                    "lastattempt": {
+                                        "submission": {
+                                            "status": "submitted",
+                                            "timemodified": _timestamp(
+                                                2026, 12, 9
+                                            )
+                                            + 3600,
+                                        }
+                                    }
+                                },
+                            }
+                        ],
+                    )
                 return httpx.Response(
                     200,
                     json=[{"error": False, "data": {"events": _events()}}],
@@ -276,6 +321,7 @@ def test_fetch_assignments_follows_cas_when_scele_redirects() -> None:
     )
 
     assert len(assignments) == 1
+    assert assignments[0].submission_status == "late"
 
 
 def test_sync_mock_is_idempotent_and_preserves_status(client: TestClient) -> None:
@@ -303,6 +349,62 @@ def test_sync_mock_is_idempotent_and_preserves_status(client: TestClient) -> Non
 
     statuses = {item["id"]: item["status"] for item in second["tasks"]}
     assert statuses[task["id"]] == "PROSES"
+
+
+def test_sync_stores_and_updates_submission_status(client: TestClient) -> None:
+    from backend.db import get_session_factory
+    from backend.services.scele import SceleAssignment
+    from backend.services.tasks import sync_scele_tasks
+
+    _login(client)
+    deadline = date(2026, 12, 20)
+
+    def assignment(status: str) -> SceleAssignment:
+        return SceleAssignment(
+            external_id="scele:assign:7:55",
+            matkul="KALKULUS 1",
+            title="Tugas Individu 4",
+            subtitle=None,
+            deadline=deadline,
+            submission_status=status,
+        )
+
+    with get_session_factory()() as session:
+        first = sync_scele_tasks(
+            session,
+            "budi.santoso",
+            [assignment("on_time")],
+            timezone_name=TZ,
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+        )
+        assert first.created == 1
+        assert first.tasks[0].submission_status == "on_time"
+
+        # Status user (PROSES) tidak diubah sync, status submit SCELE berubah.
+        from backend.services.tasks import update_task
+        from backend.schemas.tasks import TaskUpdate
+
+        update_task(
+            session,
+            "budi.santoso",
+            first.tasks[0].id,
+            TaskUpdate(status="PROSES"),
+            timezone_name=TZ,
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+        )
+
+        second = sync_scele_tasks(
+            session,
+            "budi.santoso",
+            [assignment("late")],
+            timezone_name=TZ,
+            now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+        )
+        assert second.created == 0
+        assert second.updated == 1
+        assert second.tasks[0].submission_status == "late"
+        assert second.tasks[0].status == "PROSES"
+        assert second.tasks[0].deadline == deadline
 
 
 def test_sync_requires_password_in_live_mode(client: TestClient) -> None:
@@ -445,6 +547,25 @@ def test_fetch_assignments_takes_sesskey_from_dashboard() -> None:
             return httpx.Response(200, text=dashboard)
         if request.url.path == "/lib/ajax/service.php":
             assert request.url.params.get("sesskey") == "sesskey-dash"
+            if request.url.params.get("info") == (
+                "mod_assign_get_submission_status"
+            ):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "error": False,
+                            "data": {
+                                "lastattempt": {
+                                    "submission": {
+                                        "status": "unsubmitted",
+                                        "timemodified": 0,
+                                    }
+                                }
+                            },
+                        }
+                    ],
+                )
             return httpx.Response(
                 200,
                 json=[{"error": False, "data": {"events": _events()}}],
@@ -468,6 +589,7 @@ def test_fetch_assignments_takes_sesskey_from_dashboard() -> None:
 
     assert len(assignments) == 1
     assert assignments[0].external_id == "scele:assign:7:55"
+    assert assignments[0].submission_status == "unsubmitted"
 
 
 def test_scele_works_without_bs4(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -492,3 +614,46 @@ def test_scele_works_without_bs4(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(assignments) == 1
     assert assignments[0].subtitle == "Integral tentu & aplikasinya"
     assert assignments[0].matkul == "KALKULUS 1"
+
+
+def test_classify_submission() -> None:
+    due = 1_800_000_000
+    assert scele_service._classify_submission("submitted", due - 60, due) == "on_time"
+    assert scele_service._classify_submission("submitted", due, due) == "on_time"
+    assert scele_service._classify_submission("submitted", due + 60, due) == "late"
+    # Perpanjangan tenggat membuat pengumpulan sesudah due asli tetap on_time.
+    assert (
+        scele_service._classify_submission("submitted", due + 60, due, due + 3600)
+        == "on_time"
+    )
+    assert scele_service._classify_submission("graded", due - 60, due) == "on_time"
+    assert (
+        scele_service._classify_submission("unsubmitted", None, due)
+        == "unsubmitted"
+    )
+    assert scele_service._classify_submission("draft", due - 60, due) == "unsubmitted"
+    assert scele_service._classify_submission(None, None, due) == "unsubmitted"
+    assert scele_service._classify_submission("unknown", due - 60, due) is None
+
+
+def test_extract_submission_info_shapes() -> None:
+    modern = {
+        "lastattempt": {
+            "submission": {"status": "submitted", "timemodified": 123},
+        },
+        "status": {"extensionduedate": 999},
+    }
+    assert scele_service._extract_submission_info(modern) == (
+        "submitted",
+        123,
+        999,
+    )
+
+    legacy = {"submissionstatus": "unsubmitted", "timemodified": 0}
+    assert scele_service._extract_submission_info(legacy) == (
+        "unsubmitted",
+        None,
+        None,
+    )
+
+    assert scele_service._extract_submission_info({}) == (None, None, None)

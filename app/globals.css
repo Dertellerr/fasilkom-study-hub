@@ -1635,6 +1635,19 @@ button.gs-opt:focus-visible,
   gap: 8px;
 }
 
+.sp-task-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sp-task-group-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: normal;
+}
+
 .sp-task-actions {
   display: flex;
   flex-wrap: wrap;

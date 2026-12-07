@@ -49,6 +49,19 @@ Cek: <http://localhost:8000/api/health> dan <http://localhost:8000/docs>.
 Database SQLite development dibuat otomatis di `data/stucil.db`. Untuk
 membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
 
+**Backend selalu nyala di Windows (opsional).** Pasang Scheduled Task sekali
+saja agar backend otomatis jalan tiap login Windows, sembunyi di background,
+dan restart sendiri bila crash:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+Log-nya ada di `backend/logs/backend-service.log`. Untuk melepas:
+`powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1`.
+Alternatif sekali jalan untuk frontend+backend sekaligus:
+`powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1`.
+
 ### 2. Frontend Next.js
 
 ```powershell
@@ -167,6 +180,16 @@ Endpoint:
 - `POST /api/tasks` — buat tugas manual (status awal `BELUM`, source `manual`).
 - `PATCH /api/tasks/{id}` — ubah status atau detail tugas milik user.
 - `DELETE /api/tasks/{id}` — hapus tugas milik user.
+
+Kolom papan ditentukan dari deadline: tugas yang deadline-nya sudah lewat
+(selain yang ditandai selesai lebih awal) selalu tampil di kolom `SELESAI`,
+sedangkan `BELUM`/`PROSES` hanya untuk tugas yang belum lewat deadline.
+Tombol **KERJAKAN** memindahkan tugas dari `BELUM` ke `PROSES`, dan **TANDAI
+SELESAI** menyelesaikannya manual. Untuk tugas SCELE, kolom `SELESAI`
+dikelompokkan lagi menurut status pengumpulan dari SCELE saat sync
+(`submission_status`): `on_time` (tepat waktu), `late` (terlambat), atau
+`unsubmitted` (belum dikumpulkan). Tugas manual lewat deadline tampil di
+kolom `SELESAI` tanpa sub-label tersebut.
 
 Semua endpoint memerlukan cookie sesi dan hanya menyentuh baris milik user yang
 sedang login. Halaman `/tugas` sengaja dapat dibuka tanpa login untuk menampilkan

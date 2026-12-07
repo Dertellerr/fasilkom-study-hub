@@ -181,6 +181,7 @@ def sync_scele_tasks(
                 status="BELUM",
                 source="scele",
                 external_id=assignment.external_id,
+                submission_status=assignment.submission_status,
             )
             session.add(task)
             index[assignment.external_id] = task
@@ -191,6 +192,7 @@ def sync_scele_tasks(
         task.title = assignment.title
         task.subtitle = assignment.subtitle
         task.deadline = assignment.deadline
+        task.submission_status = assignment.submission_status
         updated += 1
 
     session.commit()

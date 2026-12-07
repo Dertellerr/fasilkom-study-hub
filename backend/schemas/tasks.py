@@ -11,6 +11,8 @@ from backend.schemas.auth import ApiModel
 
 TaskStatus = Literal["BELUM", "PROSES", "SELESAI"]
 TaskSource = Literal["manual", "scele"]
+# Status pengumpulan SCELE; null untuk tugas manual / yang tidak diketahui.
+SubmissionStatus = Literal["on_time", "late", "unsubmitted"]
 SceleMode = Literal["live", "mock", "fallback"]
 
 
@@ -69,6 +71,7 @@ class TaskOut(ApiModel):
     source: TaskSource
     external_id: str | None = None
     badge_info: str | None = None
+    submission_status: SubmissionStatus | None = None
     days_left: int
     created_at: datetime
 
@@ -89,6 +92,7 @@ class TaskOut(ApiModel):
             source=getattr(task, "source"),
             external_id=getattr(task, "external_id"),
             badge_info=getattr(task, "badge_info"),
+            submission_status=getattr(task, "submission_status", None),
             days_left=days_left,
             created_at=created_at,
         )

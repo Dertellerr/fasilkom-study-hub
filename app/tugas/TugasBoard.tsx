@@ -20,6 +20,7 @@ type ApiTask = {
   source: "manual" | "scele";
   externalId: string | null;
   badgeInfo: string | null;
+  submissionStatus: "on_time" | "late" | "unsubmitted" | null;
   daysLeft: number;
   createdAt: string;
 };
@@ -80,10 +81,18 @@ async function readError(response: Response): Promise<string> {
   return `Permintaan belum bisa diproses (HTTP ${response.status}).`;
 }
 
+/**
+ * Kolom ditentukan dari deadline: yang sudah lewat selalu masuk SELESAI,
+ * begitu juga yang sudah ditandai selesai lebih awal. BELUM/PROSES hanya
+ * untuk tugas yang deadline-nya belum lewat.
+ */
+function taskColumn(task: ApiTask): TaskStatus {
+  if (task.daysLeft < 0 || task.status === "SELESAI") return "SELESAI";
+  if (task.status === "PROSES") return "PROSES";
+  return "BELUM";
+}
+
 function deadlineChip(task: ApiTask): { label: string; color: string } {
-  if (task.status === "SELESAI") {
-    return { label: "SELESAI", color: COLOR.tangerine };
-  }
   if (task.daysLeft < 0) {
     return { label: "TERLAMBAT", color: COLOR.hot };
   }
@@ -94,6 +103,22 @@ function deadlineChip(task: ApiTask): { label: string; color: string } {
     label: `H-${task.daysLeft}`,
     color: task.daysLeft <= 2 ? COLOR.apricot : COLOR.peach,
   };
+}
+
+const SUBMISSION_GROUPS: {
+  id: NonNullable<ApiTask["submissionStatus"]>;
+  label: string;
+  color: string;
+}[] = [
+  { id: "on_time", label: "TEPAT WAKTU", color: COLOR.peach },
+  { id: "late", label: "TERLAMBAT", color: COLOR.apricot },
+  { id: "unsubmitted", label: "BELUM DIKUMPUL", color: COLOR.hot },
+];
+
+function submissionGroup(
+  status: ApiTask["submissionStatus"],
+): (typeof SUBMISSION_GROUPS)[number] | undefined {
+  return SUBMISSION_GROUPS.find((group) => group.id === status);
 }
 
 function formatDeadline(value: string): string {
@@ -517,7 +542,7 @@ export default function TugasBoard() {
       <div className="sp-grid">
         {TASK_COLUMNS.map((column) => {
           const list = visibleTasks.filter(
-            (task) => task.status === column.id,
+            (task) => taskColumn(task) === column.id,
           );
 
           return (
@@ -535,8 +560,10 @@ export default function TugasBoard() {
                 </p>
               )}
 
-              {list.map((task) => {
+              {(() => {
+                const renderTask = (task: ApiTask) => {
                 const badge = deadlineChip(task);
+                const submission = submissionGroup(task.submissionStatus);
 
                 return (
                   <article key={task.id} className="sp-card">
@@ -553,13 +580,23 @@ export default function TugasBoard() {
                     )}
 
                     <div className="sp-chips">
-                      <span
-                        className="sp-chip sp-fs14"
-                        style={{ background: badge.color }}
-                        title={`Deadline ${formatDeadline(task.deadline)}`}
-                      >
-                        {badge.label}
-                      </span>
+                      {column.id !== "SELESAI" && (
+                        <span
+                          className="sp-chip sp-fs14"
+                          style={{ background: badge.color }}
+                          title={`Deadline ${formatDeadline(task.deadline)}`}
+                        >
+                          {badge.label}
+                        </span>
+                      )}
+                      {column.id === "SELESAI" && submission && (
+                        <span
+                          className="sp-chip sp-fs14"
+                          style={{ background: submission.color }}
+                        >
+                          {submission.label}
+                        </span>
+                      )}
                       <span className="sp-chip sp-fs14">
                         {formatDeadline(task.deadline)}
                       </span>
@@ -571,24 +608,26 @@ export default function TugasBoard() {
                     </div>
 
                     <div className="sp-task-actions">
-                      <select
-                        className="sp-chip sp-select sp-fs14"
-                        value={task.status}
-                        onChange={(event) =>
-                          void changeStatus(
-                            task,
-                            event.target.value as TaskStatus,
-                          )
-                        }
-                        disabled={busyId === task.id}
-                        aria-label={`Ubah status ${task.title}`}
-                      >
-                        {TASK_COLUMNS.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                      {column.id === "BELUM" && (
+                        <button
+                          type="button"
+                          className="sp-chip sp-fs14"
+                          onClick={() => void changeStatus(task, "PROSES")}
+                          disabled={busyId === task.id}
+                        >
+                          KERJAKAN
+                        </button>
+                      )}
+                      {column.id === "PROSES" && (
+                        <button
+                          type="button"
+                          className="sp-chip sp-fs14"
+                          onClick={() => void changeStatus(task, "SELESAI")}
+                          disabled={busyId === task.id}
+                        >
+                          TANDAI SELESAI
+                        </button>
+                      )}
 
                       <div className="sp-spacer" />
 
@@ -623,7 +662,33 @@ export default function TugasBoard() {
                     </div>
                   </article>
                 );
-              })}
+                };
+
+                if (column.id !== "SELESAI") return list.map(renderTask);
+
+                return (
+                  <>
+                    {list
+                      .filter((task) => !task.submissionStatus)
+                      .map(renderTask)}
+                    {SUBMISSION_GROUPS.map((group) => {
+                      const groupList = list.filter(
+                        (task) => task.submissionStatus === group.id,
+                      );
+                      if (groupList.length === 0) return null;
+
+                      return (
+                        <div key={group.id} className="sp-task-group">
+                          <h3 className="sp-task-group-title">
+                            {group.label} ({groupList.length})
+                          </h3>
+                          {groupList.map(renderTask)}
+                        </div>
+                      );
+                    })}
+                  </>
+                );
+              })()}
             </section>
           );
         })}
@@ -632,6 +697,7 @@ export default function TugasBoard() {
       {modalOpen && user && (
         <TaskModal
           initialMatkul={matkul}
+          matkulOptions={matkulLabels}
           saving={saving}
           error={modalError}
           onClose={() => {

@@ -189,6 +189,28 @@ def test_delete_task_is_scoped_to_owner(client: TestClient) -> None:
     assert client.delete(f"/api/tasks/{task['id']}").status_code == 404
 
 
+def test_ensure_schema_columns_adds_submission_status(tmp_path) -> None:
+    from sqlalchemy import create_engine, inspect, text
+
+    from backend.db import ensure_schema_columns
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE tasks "
+                "(id INTEGER PRIMARY KEY, user_id VARCHAR(120))"
+            )
+        )
+
+    ensure_schema_columns(engine)
+    columns = {column["name"] for column in inspect(engine).get_columns("tasks")}
+    assert "submission_status" in columns
+
+    # Aman dipanggil berulang kali.
+    ensure_schema_columns(engine)
+
+
 def test_days_left_uses_local_date() -> None:
     now = datetime(2026, 12, 5, 17, 30, tzinfo=timezone.utc)  # 00:30 WIB
     today = local_today(TZ, now=now)

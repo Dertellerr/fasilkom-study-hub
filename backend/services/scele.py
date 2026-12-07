@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from html import unescape
 from html.parser import HTMLParser
@@ -52,6 +52,7 @@ _LOGIN_PATH = "/login/index.php?authCAS=CAS"
 _DASHBOARD_PATH = "/my/"
 _AJAX_PATH = "/lib/ajax/service.php"
 _CALENDAR_METHOD = "core_calendar_get_action_events_by_timesort"
+_SUBMISSION_METHOD = "mod_assign_get_submission_status"
 _MAX_REDIRECTS = 6
 
 _SESSKEY_RES = (
@@ -94,6 +95,11 @@ class SceleAssignment:
     title: str
     subtitle: str | None
     deadline: date
+    # on_time / late / unsubmitted; diisi dari status submit SCELE.
+    submission_status: str | None = None
+    # Hanya untuk mengambil status submit; tidak disimpan ke database.
+    assign_id: int | None = None
+    due_timestamp: int | None = None
 
 
 async def fetch_assignments(
@@ -138,6 +144,13 @@ async def fetch_assignments(
                 sesskey,
                 now=now,
             )
+            assignments = parse_events(events, settings.gym_timezone)
+            assignments = await _enrich_submission_statuses(
+                client,
+                settings,
+                sesskey,
+                assignments,
+            )
     except httpx.HTTPStatusError as exc:
         raise SceleUnavailableError(
             f"SCELE mengembalikan status {exc.response.status_code}."
@@ -145,7 +158,7 @@ async def fetch_assignments(
     except httpx.HTTPError as exc:
         raise SceleUnavailableError("Tidak dapat menghubungi server SCELE.") from exc
 
-    return parse_events(events, settings.gym_timezone)
+    return assignments
 
 
 async def _login(
@@ -395,6 +408,178 @@ async def _fetch_calendar_window(
     return events if isinstance(events, list) else []
 
 
+async def _enrich_submission_statuses(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    sesskey: str,
+    assignments: list[SceleAssignment],
+) -> list[SceleAssignment]:
+    """Isi status submit tiap assignment dari SCELE.
+
+    Kegagalan mengambil status satu assignment tidak menggagalkan sync;
+    status assignment itu dibiarkan kosong (null) dan dicatat di log.
+    """
+
+    enriched: list[SceleAssignment] = []
+    for assignment in assignments:
+        submission_status = assignment.submission_status
+        if assignment.assign_id is not None and assignment.due_timestamp:
+            try:
+                submission_status = await _fetch_submission_status(
+                    client,
+                    settings,
+                    sesskey,
+                    assignment,
+                )
+            except SceleAuthError:
+                raise
+            except SceleError as exc:
+                logger.warning(
+                    "Status submit SCELE %s tidak diketahui: %s",
+                    assignment.external_id,
+                    exc,
+                )
+        enriched.append(
+            replace(assignment, submission_status=submission_status)
+        )
+    return enriched
+
+
+async def _fetch_submission_status(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    sesskey: str,
+    assignment: SceleAssignment,
+) -> str | None:
+    payload = [
+        {
+            "index": 0,
+            "methodname": _SUBMISSION_METHOD,
+            "args": {"assignid": assignment.assign_id},
+        }
+    ]
+    url = (
+        f"{settings.scele_base_url}{_AJAX_PATH}"
+        f"?sesskey={quote(sesskey)}&info={_SUBMISSION_METHOD}"
+    )
+
+    try:
+        response = await client.post(
+            url,
+            json=payload,
+            headers={
+                "Accept": "application/json, text/javascript, */*; q=0.01",
+                "X-Requested-With": "XMLHttpRequest",
+                "Referer": f"{settings.scele_base_url}{_DASHBOARD_PATH}",
+            },
+        )
+    except httpx.HTTPError as exc:
+        raise SceleUnavailableError(
+            "Tidak dapat menghubungi server SCELE."
+        ) from exc
+
+    if response.status_code in {401, 403}:
+        raise SceleAuthError(
+            "Sesi SCELE kedaluwarsa saat mengambil status submit."
+        )
+    try:
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise SceleUnavailableError(
+            "SCELE mengembalikan status "
+            f"{response.status_code} saat mengambil status submit."
+        ) from exc
+
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise SceleParseError("Balasan status submit SCELE bukan JSON.") from exc
+
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        raise SceleParseError("Balasan status submit SCELE tidak dikenali.")
+
+    first = data[0]
+    if first.get("error"):
+        raise SceleParseError(
+            "SCELE menolak permintaan status submit: "
+            f"{_moodle_error_message(first)}"
+        )
+
+    body = first.get("data")
+    if not isinstance(body, dict):
+        raise SceleParseError("Balasan status submit SCELE tidak dikenali.")
+
+    raw_status, timemodified, extension_due = _extract_submission_info(body)
+    return _classify_submission(
+        raw_status,
+        timemodified,
+        assignment.due_timestamp,
+        extension_due,
+    )
+
+
+def _extract_submission_info(
+    data: dict[str, Any],
+) -> tuple[str | None, int | None, int | None]:
+    """Ambil (status mentah, timemodified, extension duedate) dari balasan.
+
+    Bentuk balasan berbeda antar versi Moodle: versi lama memakai
+    ``submissionstatus``/``timemodified`` di level atas, versi yang lebih
+    baru memakai ``lastattempt.submission.status``. Semua didukung di sini.
+    """
+
+    candidates: list[dict[str, Any]] = []
+    last_attempt = data.get("lastattempt")
+    if isinstance(last_attempt, dict):
+        submission = last_attempt.get("submission")
+        if isinstance(submission, dict):
+            candidates.append(submission)
+        candidates.append(last_attempt)
+    candidates.append(data)
+    status_object = data.get("status")
+    if isinstance(status_object, dict):
+        candidates.append(status_object)
+
+    raw_status: str | None = None
+    timemodified: int | None = None
+    extension_due: int | None = None
+    for candidate in candidates:
+        if raw_status is None:
+            value = candidate.get("submissionstatus") or candidate.get("status")
+            if isinstance(value, str) and value.strip():
+                raw_status = value.strip().lower()
+        if timemodified is None:
+            value = candidate.get("timemodified")
+            if isinstance(value, (int, float)) and value > 0:
+                timemodified = int(value)
+        if extension_due is None:
+            value = candidate.get("extensionduedate")
+            if isinstance(value, (int, float)) and value > 0:
+                extension_due = int(value)
+
+    return raw_status, timemodified, extension_due
+
+
+def _classify_submission(
+    raw_status: str | None,
+    timemodified: int | None,
+    due_timestamp: int | None,
+    extension_due: int | None = None,
+) -> str | None:
+    """Petakan status submit Moodle menjadi on_time / late / unsubmitted."""
+
+    if raw_status is None or raw_status in {"unsubmitted", "draft", "new"}:
+        return "unsubmitted"
+    if raw_status in {"submitted", "graded"} or "submit" in raw_status:
+        effective_due = due_timestamp
+        if extension_due and effective_due:
+            effective_due = max(effective_due, extension_due)
+        if timemodified and effective_due and timemodified > effective_due:
+            return "late"
+        return "on_time"
+    return None
+
+
 def parse_events(
     events: list[Any],
     timezone_name: str,
@@ -441,12 +626,19 @@ def parse_events(
         title = _clean_text(event.get("name"), limit=200) or "Tugas SCELE"
         subtitle = _clean_text(event.get("description"), limit=300) or None
 
+        try:
+            assign_id = int(instance)
+        except (TypeError, ValueError):
+            assign_id = None
+
         candidate = SceleAssignment(
             external_id=external_id,
             matkul=matkul,
             title=title,
             subtitle=subtitle,
             deadline=deadline,
+            assign_id=assign_id,
+            due_timestamp=int(timestart),
         )
 
         # Satu assignment bisa muncul sebagai event "due" dan "close".

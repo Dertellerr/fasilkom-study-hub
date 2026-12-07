@@ -24,6 +24,9 @@ from backend.db import Base
 
 TASK_STATUSES = ("BELUM", "PROSES", "SELESAI")
 TASK_SOURCES = ("manual", "scele")
+# Status pengumpulan dari SCELE: dikumpulkan sebelum/sesuai tenggat, telat,
+# atau belum dikumpulkan. Hanya terisi untuk tugas bersumber SCELE.
+TASK_SUBMISSION_STATUSES = ("on_time", "late", "unsubmitted")
 
 
 def utcnow() -> datetime:
@@ -48,6 +51,11 @@ class Task(Base):
         CheckConstraint(
             "source IN ('manual', 'scele')",
             name="ck_tasks_source",
+        ),
+        CheckConstraint(
+            "submission_status IS NULL OR submission_status IN "
+            "('on_time', 'late', 'unsubmitted')",
+            name="ck_tasks_submission_status",
         ),
         Index("ix_tasks_user_id_status", "user_id", "status"),
         Index("ix_tasks_user_id_matkul", "user_id", "matkul"),
@@ -82,6 +90,11 @@ class Task(Base):
     )
     external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     badge_info: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Diisi dari SCELE saat sync: on_time / late / unsubmitted. Null untuk
+    # tugas manual dan tugas SCELE yang status submit-nya tidak diketahui.
+    submission_status: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
