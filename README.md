@@ -23,7 +23,8 @@ Next.js (Vercel) ── rewrite /api/* ──► FastAPI (Railway/Render/Fly.io)
   untuk autentikasi, dan tidak ada ORM/client database JavaScript (Prisma,
   Drizzle, `@supabase/supabase-js`, dan sejenisnya).
 - `backend/routers/` berisi endpoint REST, `backend/services/` berisi CAS,
-  sesi, mock user, dan logika Gym, `backend/schemas/` berisi kontrak JSON,
+  sesi, mock user, logika Gym, dan logika Tugas, `backend/schemas/` berisi
+  kontrak JSON,
   `backend/models/` berisi model domain, dan `backend/db.py` mengelola koneksi
   SQLAlchemy serta inisialisasi tabel.
 - Browser memanggil `NEXT_PUBLIC_API_URL` (default `/api`). Next.js meneruskan
@@ -47,6 +48,19 @@ backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 800
 Cek: <http://localhost:8000/api/health> dan <http://localhost:8000/docs>.
 Database SQLite development dibuat otomatis di `data/stucil.db`. Untuk
 membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
+
+**Backend selalu nyala di Windows (opsional).** Pasang Scheduled Task sekali
+saja agar backend otomatis jalan tiap login Windows, sembunyi di background,
+dan restart sendiri bila crash:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+Log-nya ada di `backend/logs/backend-service.log`. Untuk melepas:
+`powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1`.
+Alternatif sekali jalan untuk frontend+backend sekaligus:
+`powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1`.
 
 ### 2. Frontend Next.js
 
@@ -116,7 +130,7 @@ NEXT_PUBLIC_AUTH_MODE=mock
 - NPM mock deterministik berformat `2406xxxxxx`.
 - Halaman login menampilkan peringatan besar bahwa mode mock aktif.
 
-## Database & Data Gym
+## Database, Gym & Tugas
 
 Database hanya diakses backend Python melalui SQLAlchemy. Frontend tidak
 memiliki kredensial database dan hanya memakai REST API.
@@ -151,6 +165,36 @@ Endpoint:
 
 Keduanya memerlukan cookie sesi; tanpa sesi mengembalikan `401`.
 
+### Tugas
+
+Tabel `tasks` menyimpan tugas per akun SSO. Kolom `user_id` berisi username
+dari klaim `sub` JWT; `status` hanya `BELUM`, `PROSES`, atau `SELESAI`;
+`source` bernilai `manual` atau `scele`; `external_id` disiapkan untuk
+sinkronisasi SCELE; dan `badge_info` dapat menampung nilai/progres. Deadline
+disimpan sebagai tanggal lokal sesuai `GYM_TIMEZONE`, sehingga badge `H-3`,
+`HARI INI`, atau `TERLAMBAT` konsisten di semua perangkat.
+
+Endpoint:
+
+- `GET /api/tasks?matkul=PSD` — daftar tugas milik user, opsional per matkul.
+- `POST /api/tasks` — buat tugas manual (status awal `BELUM`, source `manual`).
+- `PATCH /api/tasks/{id}` — ubah status atau detail tugas milik user.
+- `DELETE /api/tasks/{id}` — hapus tugas milik user.
+
+Kolom papan ditentukan dari deadline: tugas yang deadline-nya sudah lewat
+(selain yang ditandai selesai lebih awal) selalu tampil di kolom `SELESAI`,
+sedangkan `BELUM`/`PROSES` hanya untuk tugas yang belum lewat deadline.
+Tombol **KERJAKAN** memindahkan tugas dari `BELUM` ke `PROSES`, dan **TANDAI
+SELESAI** menyelesaikannya manual. Untuk tugas SCELE, kolom `SELESAI`
+dikelompokkan lagi menurut status pengumpulan dari SCELE saat sync
+(`submission_status`): `on_time` (tepat waktu), `late` (terlambat), atau
+`unsubmitted` (belum dikumpulkan). Tugas manual lewat deadline tampil di
+kolom `SELESAI` tanpa sub-label tersebut.
+
+Semua endpoint memerlukan cookie sesi dan hanya menyentuh baris milik user yang
+sedang login. Halaman `/tugas` sengaja dapat dibuka tanpa login untuk menampilkan
+papan kosong; tombol tambah tugas akan mengarahkan ke `/login`.
+
 ## Environment Variables
 
 ### Frontend (Vercel)
@@ -176,7 +220,7 @@ Keduanya memerlukan cookie sesi; tanpa sesi mengembalikan `401`.
 | `CORS_ORIGINS` | `https://stucil.vercel.app` | Hanya perlu bila backend dipanggil langsung. |
 | `DATABASE_URL` | `postgresql://...` | Wajib PostgreSQL/Supabase di produksi. Default lokal SQLite. |
 | `DATABASE_AUTO_CREATE` | `true` | Buat tabel yang belum ada saat startup. |
-| `GYM_TIMEZONE` | `Asia/Jakarta` | Zona waktu batas minggu dan streak. |
+| `GYM_TIMEZONE` | `Asia/Jakarta` | Zona waktu batas minggu/streak Gym dan hitung mundur deadline Tugas. |
 | `ENVIRONMENT` | `production` | Mengaktifkan validasi secret dan database. |
 
 Salin `backend/.env.example` dan `.env.example` sebagai titik awal.

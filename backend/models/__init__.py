@@ -6,6 +6,7 @@ from .catatan import (
     CatatanSticky,
 )
 from .gym import GymAttempt
+from .task import Task
 from .user import UserProfile
 
 __all__ = [
@@ -15,5 +16,5 @@ __all__ = [
     "CatatanPertemuan",
     "CatatanSticky",
     "GymAttempt",
-    "UserProfile",
+    "Task", "UserProfile",
 ]

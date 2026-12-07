@@ -242,13 +242,13 @@ export const GYM_SETS = [
 
 /* ---------- Tugas ---------- */
 
-export type TaskStatus = "belum" | "proses" | "selesai";
+export type TaskStatus = "BELUM" | "PROSES" | "SELESAI";
 
 export const TASK_COLUMNS: { id: TaskStatus; label: string; color: string }[] =
   [
-    { id: "belum", label: "BELUM", color: COLOR.peach },
-    { id: "proses", label: "PROSES", color: COLOR.apricot },
-    { id: "selesai", label: "SELESAI", color: COLOR.tangerine },
+    { id: "BELUM", label: "BELUM", color: COLOR.peach },
+    { id: "PROSES", label: "PROSES", color: COLOR.apricot },
+    { id: "SELESAI", label: "SELESAI", color: COLOR.tangerine },
   ];
 
 export const TASKS: {
@@ -264,7 +264,7 @@ export const TASKS: {
     matkul: "kalkulus1",
     title: "Tugas Individu 4",
     sub: "Integral tentu & aplikasinya",
-    status: "belum",
+    status: "BELUM",
     chips: ["H-3", "8 SOAL"],
   },
   {
@@ -272,7 +272,7 @@ export const TASKS: {
     matkul: "psd",
     title: "TM 7: Registers",
     sub: "Registers & register transfers",
-    status: "belum",
+    status: "BELUM",
     chips: ["H-5"],
   },
   {
@@ -280,7 +280,7 @@ export const TASKS: {
     matkul: "ddp1",
     title: "Tugas Pemrograman 2",
     sub: "Rekursi & list",
-    status: "proses",
+    status: "PROSES",
     chips: ["H-7", "50%"],
   },
   {
@@ -288,7 +288,7 @@ export const TASKS: {
     matkul: "matdis1",
     title: "Quiz Logika",
     sub: "Dikumpul tepat waktu",
-    status: "selesai",
+    status: "SELESAI",
     chips: ["NILAI 95"],
   },
 ];
