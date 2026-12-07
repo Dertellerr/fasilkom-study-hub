@@ -3,6 +3,22 @@ $ErrorActionPreference = "Continue"
 
 foreach ($taskName in @("STucil Backend", "STucil Frontend")) {
     Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+}
+
+# Supervisor yang berjalan lewat launcher VBS bisa tertinggal sebagai
+# proses PowerShell yatim setelah task distop; matikan juga mereka
+# (jangan sampai loop-nya menyalakan backend lagi setelah ini).
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+    Where-Object {
+        $_.CommandLine -like "*start-backend.ps1*" -or
+        $_.CommandLine -like "*start-frontend.ps1*"
+    } |
+    ForEach-Object {
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        Write-Host "Supervisor (PID $($_.ProcessId)) dihentikan."
+    }
+
+foreach ($taskName in @("STucil Backend", "STucil Frontend")) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 }
 

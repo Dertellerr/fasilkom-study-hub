@@ -121,7 +121,7 @@ function ReaderView({ info }: { info: SourceInfo }) {
         </p>
         <div className="sp-spacer" />
         <Link href="/kalender" className="sp-btn sp-white">
-          KALENDER
+          JADWAL KULIAH
         </Link>
         <Link href="/login" className="sp-btn sp-hot">
           MASUK

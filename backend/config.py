@@ -81,7 +81,27 @@ class Settings(BaseSettings):
     scele_sync_days_before: int = Field(default=14, ge=0, le=365)
     scele_sync_days_after: int = Field(default=120, ge=1, le=365)
 
-    @field_validator("public_app_url", "cas_url", "scele_base_url")
+    # Sinkronisasi jadwal kuliah dari SLCM UI
+    # (https://slcm.ui.ac.id/akademik/course-plan/view-schedule). SLCM memakai
+    # Keycloak SSO UI (login.ui.ac.id); backend melakukan authorization code +
+    # PKCE dengan kredensial yang dikirim pengguna sekali per sync.
+    slcm_base_url: str = "https://slcm.ui.ac.id/akademik"
+    slcm_api_base_url: str = "https://slcm.ui.ac.id/akademik/api"
+    slcm_keycloak_url: str = "https://login.ui.ac.id"
+    slcm_keycloak_realm: str = "main"
+    slcm_keycloak_client_id: str = "slcm-akademik"
+    slcm_redirect_uri: str = "https://slcm.ui.ac.id/akademik/"
+    slcm_mode: Literal["live", "mock", "fallback"] = "live"
+    slcm_timeout_seconds: float = Field(default=25.0, gt=0, le=120)
+
+    @field_validator(
+        "public_app_url",
+        "cas_url",
+        "scele_base_url",
+        "slcm_base_url",
+        "slcm_api_base_url",
+        "slcm_keycloak_url",
+    )
     @classmethod
     def strip_trailing_slash(cls, value: str) -> str:
         return value.strip().rstrip("/")
@@ -108,6 +128,11 @@ class Settings(BaseSettings):
     @field_validator("scele_mode", mode="before")
     @classmethod
     def normalize_scele_mode(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("slcm_mode", mode="before")
+    @classmethod
+    def normalize_slcm_mode(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
     @property
@@ -160,6 +185,23 @@ class Settings(BaseSettings):
                 "SCELE_MODE wajib `live` di produksi (mock/fallback hanya untuk "
                 "pengembangan lokal)."
             )
+
+        # Jadwal contoh SLCM juga tidak boleh muncul sebagai jadwal sungguhan.
+        if self.slcm_mode != "live":
+            raise RuntimeError(
+                "SLCM_MODE wajib `live` di produksi (mock/fallback hanya untuk "
+                "pengembangan lokal)."
+            )
+
+        # Kredensial SSO untuk SLCM melewati server, jadi semua endpoint wajib
+        # TLS.
+        for name, value in (
+            ("SLCM_BASE_URL", self.slcm_base_url),
+            ("SLCM_API_BASE_URL", self.slcm_api_base_url),
+            ("SLCM_KEYCLOAK_URL", self.slcm_keycloak_url),
+        ):
+            if not value.startswith("https://"):
+                raise RuntimeError(f"{name} wajib memakai HTTPS di produksi.")
 
         # SQLite di disk produksi bisa hilang saat redeploy dan tidak cocok
         # untuk beberapa instance. Wajib pakai PostgreSQL/Supabase.

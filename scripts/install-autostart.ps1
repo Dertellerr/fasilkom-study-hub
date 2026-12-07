@@ -50,10 +50,14 @@ $services = @(
     }
 )
 
+$hiddenLauncher = Join-Path $PSScriptRoot "run-hidden.vbs"
+
 foreach ($service in $services) {
+    # Launcher VBS menjalankan PowerShell supervisor tanpa console sama
+    # sekali (tidak ada jendela terminal yang muncul/tertinggal kosong).
     $action = New-ScheduledTaskAction `
-        -Execute "powershell.exe" `
-        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$($service.Script)`"" `
+        -Execute "wscript.exe" `
+        -Argument "//B //Nologo `"$hiddenLauncher`" `"$($service.Script)`"" `
         -WorkingDirectory $repoRoot
 
     Register-ScheduledTask `
