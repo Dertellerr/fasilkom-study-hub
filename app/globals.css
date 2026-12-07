@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Folder scripts berisi skrip PowerShell (bukan kode UI). Jangan dipindai
+   Tailwind: antivirus bisa mengunci salah satu file di sana dan membuat
+   build CSS gagal. */
+@source not "../scripts";
 
 /* Warna dasar dari desain Figma (palet krem) */
 :root {

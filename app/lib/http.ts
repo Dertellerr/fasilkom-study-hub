@@ -16,7 +16,10 @@ async function errorFrom(res: Response): Promise<ApiError> {
   if (res.status === 401) {
     return new ApiError(401, "Sesi berakhir. Masuk lagi untuk melanjutkan.");
   }
-  let message = "Permintaan gagal. Coba lagi.";
+  let message =
+    res.status >= 500
+      ? "Backend error atau sedang mati. Lihat terminal backend untuk detailnya."
+      : "Permintaan gagal. Coba lagi.";
   try {
     const data = (await res.json()) as { detail?: unknown };
     const detail = data.detail;
@@ -24,6 +27,11 @@ async function errorFrom(res: Response): Promise<ApiError> {
       message = String((detail as { message: unknown }).message);
     } else if (Array.isArray(detail)) {
       message = "Isian tidak valid. Periksa lagi lalu simpan.";
+    } else if (res.status === 404 && typeof detail === "string") {
+      // Rute tidak dikenal FastAPI: backend yang berjalan masih kode lama.
+      message =
+        "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, jalankan " +
+        "pip install -r backend/requirements.txt lalu nyalakan ulang backend.";
     }
   } catch {
     // Badan respons bukan JSON: pakai pesan umum.
