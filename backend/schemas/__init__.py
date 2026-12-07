@@ -7,6 +7,22 @@ from .auth import (
     SsoLoginRequest,
     UserOut,
 )
+from .catatan import (
+    AttachmentOut,
+    MatkulCreate,
+    MatkulList,
+    MatkulOut,
+    NoteCreate,
+    NoteList,
+    NoteOut,
+    NoteUpdate,
+    PertemuanCreate,
+    PertemuanOut,
+    StickyCreate,
+    StickyList,
+    StickyOut,
+    StickyUpdate,
+)
 from .gym import (
     GymAttemptCreate,
     GymAttemptOut,
@@ -27,6 +43,20 @@ from .tasks import (
 )
 
 __all__ = [
+    "AttachmentOut",
+    "MatkulCreate",
+    "MatkulList",
+    "MatkulOut",
+    "NoteCreate",
+    "NoteList",
+    "NoteOut",
+    "NoteUpdate",
+    "PertemuanCreate",
+    "PertemuanOut",
+    "StickyCreate",
+    "StickyList",
+    "StickyOut",
+    "StickyUpdate",
     "AuthConfig",
     "AuthState",
     "GymAttemptCreate",

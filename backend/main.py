@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from backend.config import DEFAULT_DEV_SECRET, get_settings
 from backend.db import init_db
 from backend.routers import (
-    auth_router,
+    auth_router, catatan_router,
     gym_router,
     health_router,
     tasks_router,
@@ -58,12 +58,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Accept", "Content-Type", "X-Requested-With"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Accept", "Content-Type", "X-Requested-With", "X-File-Name"],
 )
 
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
+app.include_router(catatan_router, prefix="/api/catatan", tags=["catatan"])
 if tasks_router is not None:
     app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(health_router, prefix="/api", tags=["health"])
@@ -73,7 +74,7 @@ app.include_router(health_router, prefix="/api", tags=["health"])
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
 
-    if request.url.path.startswith(("/api/auth", "/api/gym", "/api/tasks")):
+    if request.url.path.startswith(("/api/auth", "/api/gym", "/api/catatan", "/api/tasks")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
