@@ -49,18 +49,20 @@ Cek: <http://localhost:8000/api/health> dan <http://localhost:8000/docs>.
 Database SQLite development dibuat otomatis di `data/stucil.db`. Untuk
 membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
 
-**Backend selalu nyala di Windows (opsional).** Pasang Scheduled Task sekali
-saja agar backend otomatis jalan tiap login Windows, sembunyi di background,
-dan restart sendiri bila crash:
+**Backend+frontend selalu nyala di Windows (opsional).** Pasang Scheduled
+Task sekali saja agar keduanya otomatis jalan tiap login Windows, sembunyi
+di background, restart sendiri bila crash, dan dipicu ulang tiap 5 menit
+sebagai jaring pengaman:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
 ```
 
-Log-nya ada di `backend/logs/backend-service.log`. Untuk melepas:
+Log-nya ada di `backend/logs/backend-service.log` dan
+`backend/logs/frontend-service.log`. Untuk melepas:
 `powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1`.
-Alternatif sekali jalan untuk frontend+backend sekaligus:
-`powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1`.
+Alternatif sekali jalan untuk frontend+backend sekaligus di jendela
+terpisah: `powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1`.
 
 ### 2. Frontend Next.js
 

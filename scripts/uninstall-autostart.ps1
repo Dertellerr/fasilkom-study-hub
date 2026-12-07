@@ -1,15 +1,17 @@
-# Lepas Scheduled Task backend STucil dan hentikan proses backend-nya.
+# Lepas Scheduled Task backend+frontend STucil dan hentikan prosesnya.
 $ErrorActionPreference = "Continue"
 
-$taskName = "STucil Backend"
-
-Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-
-$listening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
-if ($listening) {
-    Stop-Process -Id $listening[0].OwningProcess -Force -ErrorAction SilentlyContinue
-    Write-Host "Proses backend (PID $($listening[0].OwningProcess)) dihentikan."
+foreach ($taskName in @("STucil Backend", "STucil Frontend")) {
+    Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 }
 
-Write-Host "Autostart backend STucil sudah dilepas."
+foreach ($port in @(8000, 3000)) {
+    $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    if ($listening) {
+        Stop-Process -Id $listening[0].OwningProcess -Force -ErrorAction SilentlyContinue
+        Write-Host "Proses di port $port (PID $($listening[0].OwningProcess)) dihentikan."
+    }
+}
+
+Write-Host "Autostart backend+frontend STucil sudah dilepas."
