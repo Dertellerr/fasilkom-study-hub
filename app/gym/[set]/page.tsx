@@ -1,41 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { GYM_SETS } from "../../data";
-import { QUESTION_BANK } from "../questions";
+import { sourceIdFromSlug } from "../../lib/sources";
 import GymRunner from "./GymRunner";
 
-// Set bawaan dibuat statis saat build. Set buatan AI (slug "ai-...")
-// tersimpan di browser, jadi disusun di browser.
-export function generateStaticParams() {
-  return GYM_SETS.map((g) => ({ set: g.slug }));
-}
+export const metadata: Metadata = { title: "Latihan · STucil" };
 
-const findSet = (slug: string) => GYM_SETS.find((g) => g.slug === slug);
-
-export async function generateMetadata({
-  params,
-}: PageProps<"/gym/[set]">): Promise<Metadata> {
-  const { set } = await params;
-  return { title: `${findSet(set)?.title ?? "Latihan"} · STucil` };
-}
-
-// Isi halaman bergantung pada alamat (params), jadi dibaca di dalam
-// <Suspense> supaya kerangka halaman tetap bisa tampil seketika.
+// Set soal tersimpan per akun di backend (slug "source-<id>"), jadi soalnya
+// dimuat di browser setelah sesi login diketahui. Alamat dibaca di dalam
+// <Suspense> supaya kerangka halaman tetap tampil seketika.
 async function GymSetContent({ params }: { params: Promise<{ set: string }> }) {
   const { set } = await params;
-  const gym = findSet(set);
-  const questions = QUESTION_BANK[set];
-  if (gym && questions) {
-    return (
-      <GymRunner
-        slug={set}
-        preset={{ title: gym.title, matkul: gym.matkul, questions }}
-      />
-    );
-  }
-  if (/^ai-u?[a-z0-9]+$/.test(set)) return <GymRunner slug={set} />;
-  notFound();
+  const sourceId = sourceIdFromSlug(set);
+  if (sourceId === null) notFound();
+  return <GymRunner slug={set} sourceId={sourceId} />;
 }
 
 export default function GymSetPage({ params }: PageProps<"/gym/[set]">) {

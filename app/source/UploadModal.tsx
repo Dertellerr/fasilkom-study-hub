@@ -2,46 +2,58 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { ChipTabs } from "../components/Controls";
-import { COLOR, MATKUL, type FileType, type MatkulId, type SourceItem } from "../data";
-import { userSourceInfo } from "../lib/sources";
+import { ChipSelect, ChipTabs } from "../components/Controls";
+import { COLOR, FILE_COLOR } from "../data";
+import { createMatkul, type Matkul } from "../lib/catatan";
 import {
-  generateAiSet,
-  newId,
-  now,
-  putBlob,
-  saveUserSource,
-  type UserSource,
-} from "../lib/store";
+  MAX_SOURCE_BYTES,
+  createSource,
+  formatSize,
+  typeOfFile,
+  uploadSourceFile,
+  type SourceAccess,
+} from "../lib/sources";
+import { generateGymSet } from "./gymSet";
 
-const TYPES: FileType[] = ["PDF", "DOCX", "PPT", "ZIP"];
-const MAX_FILE = 50 * 1024 * 1024;
+type Step = "" | "simpan" | "unggah" | "ai";
 
-// Tebak tipe dari nama berkas.
-function typeOf(name: string): FileType | null {
-  const ext = name.split(".").pop()?.toLowerCase();
-  if (ext === "pdf") return "PDF";
-  if (ext === "doc" || ext === "docx") return "DOCX";
-  if (ext === "ppt" || ext === "pptx") return "PPT";
-  if (ext === "zip" || ext === "rar") return "ZIP";
-  return null;
-}
+const STEP_LABEL: Record<Exclude<Step, "">, string> = {
+  simpan: "MENYIMPAN...",
+  unggah: "MENGUNGGAH BERKAS...",
+  ai: "AI MEMBUAT SOAL...",
+};
 
-export default function UploadModal({ onClose }: { onClose: () => void }) {
+// Form unggah source ke akun yang sedang login. Berkas asli tersimpan di
+// database; teks materinya diambil otomatis dari PDF/DOCX/PPTX.
+export default function UploadModal({
+  username,
+  catalog,
+  onCatalog,
+  onClose,
+}: {
+  username: string;
+  catalog: Matkul[];
+  onCatalog: (m: Matkul) => void;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
-  const [matkul, setMatkul] = useState<MatkulId>("kalkulus1");
-  const [type, setType] = useState<FileType>("PDF");
-  const [access, setAccess] = useState<SourceItem["access"]>("PRIVAT");
+  const [matkulId, setMatkulId] = useState(String(catalog[0]?.id ?? ""));
+  const [newMatkul, setNewMatkul] = useState<string | null>(null);
+  const [addingMatkul, setAddingMatkul] = useState(false);
+  const [access, setAccess] = useState<SourceAccess>("PRIVAT");
   const [file, setFile] = useState<File | null>(null);
   const [content, setContent] = useState("");
-  const [autoAi, setAutoAi] = useState(true);
-  const [busy, setBusy] = useState<"" | "upload" | "ai">("");
+  const [autoAi, setAutoAi] = useState(false);
+  const [step, setStep] = useState<Step>("");
   const [error, setError] = useState("");
-  const [savedId, setSavedId] = useState("");
+  const [savedId, setSavedId] = useState<number | null>(null);
   const [drag, setDrag] = useState(false);
+
+  const fileType = file ? (typeOfFile(file.name) ?? "PDF") : "TEKS";
+  const busy = step !== "";
 
   // Buka sebagai dialog modal (fokus terkunci di dalam, Esc menutup).
   useEffect(() => {
@@ -51,15 +63,17 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
 
   function pickFile(f: File | undefined) {
     if (!f) return;
-    if (f.size > MAX_FILE) {
-      setError("Ukuran berkas maksimal 50 MB.");
+    if (f.size > MAX_SOURCE_BYTES) {
+      setError("Ukuran berkas maksimal 25 MB.");
+      return;
+    }
+    if (f.size === 0) {
+      setError("Berkas kosong.");
       return;
     }
     setError("");
     setFile(f);
-    const t = typeOf(f.name);
-    if (t) setType(t);
-    if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+    if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 120));
   }
 
   function onDrop(e: DragEvent) {
@@ -68,60 +82,81 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
     pickFile(e.dataTransfer.files[0]);
   }
 
+  async function addMatkul() {
+    const name = (newMatkul ?? "").trim();
+    if (!name) return;
+    setError("");
+    setAddingMatkul(true);
+    try {
+      const m = await createMatkul(name);
+      onCatalog(m);
+      setMatkulId(String(m.id));
+      setNewMatkul(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAddingMatkul(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!title.trim()) {
-      setError("Judul wajib diisi.");
-      return;
+    if (!title.trim()) return setError("Judul wajib diisi.");
+    if (!matkulId) return setError("Pilih mata kuliah dulu.");
+    if (!file && !content.trim()) {
+      return setError("Pilih berkas atau tempel isi materinya.");
     }
     setError("");
-    setBusy("upload");
-    const id = newId("u");
-    const stamp = now();
-    const src: UserSource = {
-      id,
-      title: title.trim(),
-      matkul,
-      type,
-      access,
-      content: content.trim(),
-      date: new Date(stamp).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }),
-      createdAt: stamp,
-      updatedAt: stamp,
-    };
-    if (file) {
+
+    // 1) Simpan data source (sekali saja walau langkah berikutnya diulang).
+    let id = savedId;
+    if (id === null) {
+      setStep("simpan");
       try {
-        await putBlob(id, file);
-        src.fileId = id;
-        src.fileName = file.name;
-      } catch {
-        setBusy("");
-        setError("Berkas gagal disimpan di browser. Coba berkas yang lebih kecil.");
-        return;
+        const src = await createSource({
+          title: title.trim(),
+          matkulId: Number(matkulId),
+          type: fileType,
+          access,
+          content: content.trim(),
+        });
+        id = src.id;
+        setSavedId(id);
+      } catch (err) {
+        setStep("");
+        return setError((err as Error).message);
       }
     }
-    saveUserSource(src);
-    setSavedId(id);
 
-    if (autoAi) {
-      setBusy("ai");
+    // 2) Unggah berkas; backend mengisi teks materi dari berkasnya.
+    let src;
+    if (file) {
+      setStep("unggah");
       try {
-        await generateAiSet(userSourceInfo(src));
+        src = await uploadSourceFile(id, file, file.name);
       } catch (err) {
-        setBusy("");
-        setError(
+        setStep("");
+        return setError(`Source tersimpan, tapi berkas gagal diunggah: ${(err as Error).message}`);
+      }
+    }
+
+    // 3) Opsional: soal Gym dengan AI.
+    if (autoAi) {
+      setStep("ai");
+      try {
+        await generateGymSet(id, src);
+      } catch (err) {
+        setStep("");
+        return setError(
           `Source tersimpan, tapi soal belum dibuat: ${(err as Error).message} Kamu bisa membuatnya nanti dari halaman source.`,
         );
-        return;
       }
     }
     router.push(`/source/${id}`);
   }
+
+  const done = savedId !== null && !busy && !!error;
 
   return (
     <dialog
@@ -143,11 +178,53 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
             type="button"
             className="sp-btn sp-btn-sm sp-white su-x"
             aria-label="Tutup"
-            disabled={!!busy}
+            disabled={busy}
             onClick={() => dialogRef.current?.close()}
           >
             X
           </button>
+        </div>
+
+        <span className="sp-label">FILE</span>
+        <div
+          className={`su-drop${drag ? " su-drag" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={onDrop}
+        >
+          {file ? (
+            <p>
+              <span className="sp-chip sp-fs14" style={{ background: FILE_COLOR[fileType] }}>
+                {fileType}
+              </span>{" "}
+              {file.name} · {formatSize(file.size)}
+            </p>
+          ) : (
+            <p>Seret berkas ke sini (PDF, DOCX, PPTX, ZIP, TXT · maks. 25 MB), atau</p>
+          )}
+          <button
+            type="button"
+            className="sp-btn sp-btn-sm sp-white"
+            disabled={busy || savedId !== null}
+            onClick={() => fileRef.current?.click()}
+          >
+            {file ? "GANTI FILE" : "PILIH FILE"}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            className="sp-visually-hidden"
+            tabIndex={-1}
+            aria-label="Pilih berkas source"
+            accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,.txt,.md"
+            onChange={(e) => {
+              pickFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
         </div>
 
         <label className="sp-label" htmlFor="su-judul">
@@ -159,30 +236,30 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
           value={title}
           maxLength={120}
           placeholder="mis. Rangkuman Pertemuan 5 Kalkulus"
+          disabled={savedId !== null}
           onChange={(e) => setTitle(e.target.value)}
-        />
-
-        <span className="sp-label">MATKUL</span>
-        <ChipTabs
-          label="Mata kuliah"
-          size={18}
-          options={MATKUL.map((m) => ({ value: m.id, label: m.label }))}
-          value={matkul}
-          onChange={setMatkul}
-          activeColor={COLOR.apricot}
         />
 
         <div className="su-row">
           <div className="su-col">
-            <span className="sp-label">TIPE</span>
-            <ChipTabs
-              label="Tipe file"
-              size={18}
-              options={TYPES.map((t) => ({ value: t, label: t }))}
-              value={type}
-              onChange={setType}
-              activeColor={COLOR.apricot}
-            />
+            <span className="sp-label">MATKUL</span>
+            <div className="sp-row sp-row-tight su-matkul">
+              <ChipSelect
+                label="Mata kuliah"
+                options={catalog.map((m) => ({ value: String(m.id), label: m.name }))}
+                value={matkulId}
+                onChange={setMatkulId}
+              />
+              <button
+                type="button"
+                className="sp-chip sp-chip-btn sp-fs14 sp-white"
+                aria-expanded={newMatkul !== null}
+                disabled={busy || savedId !== null}
+                onClick={() => setNewMatkul(newMatkul === null ? "" : null)}
+              >
+                + MATKUL BARU
+              </button>
+            </div>
           </div>
           <div className="su-col">
             <span className="sp-label">AKSES</span>
@@ -200,34 +277,39 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <span className="sp-label">FILE</span>
-        <div
-          className={`su-drop${drag ? " su-drag" : ""}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDrag(true);
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={onDrop}
-        >
-          <p>{file ? file.name : "Seret berkas ke sini, atau"}</p>
-          <button
-            type="button"
-            className="sp-btn sp-btn-sm sp-white"
-            onClick={() => fileRef.current?.click()}
-          >
-            {file ? "GANTI FILE" : "PILIH FILE"}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            className="sp-visually-hidden"
-            tabIndex={-1}
-            aria-label="Pilih berkas source"
-            accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar"
-            onChange={(e) => pickFile(e.target.files?.[0])}
-          />
-        </div>
+        {newMatkul !== null && (
+          <div className="sp-row sp-row-tight su-matkul">
+            <label className="sp-visually-hidden" htmlFor="su-matkul-baru">
+              Nama mata kuliah baru
+            </label>
+            <input
+              id="su-matkul-baru"
+              className="sp-input su-input su-grow"
+              placeholder="mis. MPK Agama Islam"
+              value={newMatkul}
+              maxLength={60}
+              autoFocus
+              onChange={(e) => setNewMatkul(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void addMatkul();
+                }
+              }}
+            />
+            <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={() => setNewMatkul(null)}>
+              BATAL
+            </button>
+            <button
+              type="button"
+              className="sp-btn sp-btn-sm sp-hot"
+              disabled={!newMatkul.trim() || addingMatkul}
+              onClick={addMatkul}
+            >
+              {addingMatkul ? "MENYIMPAN..." : "TAMBAH"}
+            </button>
+          </div>
+        )}
 
         <label className="sp-label" htmlFor="su-isi">
           ISI MATERI (opsional)
@@ -236,17 +318,28 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
           id="su-isi"
           className="sp-input su-textarea"
           value={content}
-          maxLength={30000}
-          placeholder="Tempel teks materinya di sini supaya AI bisa membaca dan membuat soal yang lebih tepat."
+          maxLength={200000}
+          disabled={savedId !== null}
+          placeholder={
+            file
+              ? "Kosongkan: teks diambil otomatis dari berkas. Isi hanya kalau berkasnya hasil scan / tidak terbaca."
+              : "Tempel teks materinya di sini kalau tidak mengunggah berkas."
+          }
           onChange={(e) => setContent(e.target.value)}
         />
 
         <label className="su-check">
-          <input type="checkbox" checked={autoAi} onChange={(e) => setAutoAi(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={autoAi}
+            disabled={busy}
+            onChange={(e) => setAutoAi(e.target.checked)}
+          />
           <span>
             <strong>Buatkan soal Gym otomatis dengan AI dari source ini</strong>
             <br />
-            Soal baru muncul di halaman Soal / Gym dengan label DARI SOURCE.
+            Butuh kunci API Claude. Soal juga bisa dibuat nanti atau diimpor dari berkas JSON di
+            halaman source.
           </span>
         </label>
 
@@ -255,7 +348,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
         </p>
 
         <div className="gs-actions">
-          {savedId && !busy ? (
+          {done ? (
             <button
               type="button"
               className="sp-btn sp-btn-lg sp-paper"
@@ -267,26 +360,18 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               className="sp-btn sp-btn-lg sp-paper"
-              disabled={!!busy}
+              disabled={busy}
               onClick={() => dialogRef.current?.close()}
             >
               BATAL
             </button>
           )}
           <div className="sp-spacer" />
-          <button
-            type="submit"
-            className="sp-btn sp-btn-lg sp-hot"
-            disabled={!!busy || !!savedId}
-          >
-            {busy === "upload"
-              ? "MENYIMPAN..."
-              : busy === "ai"
-                ? "AI MEMBUAT SOAL..."
-                : "UNGGAH >"}
+          <button type="submit" className="sp-btn sp-btn-lg sp-hot" disabled={busy}>
+            {busy ? STEP_LABEL[step] : done ? "COBA LAGI >" : "UNGGAH >"}
           </button>
         </div>
-        <p className="sp-hint">Tersimpan di browser ini dulu (belum ke server).</p>
+        <p className="sp-hint">Tersimpan di akun {username}.</p>
       </form>
     </dialog>
   );

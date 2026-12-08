@@ -15,6 +15,7 @@ from backend.routers import (
     catatan_router,
     gym_router,
     health_router,
+    source_router,
     jadwal_router,
     tasks_router,
 )
@@ -66,13 +67,14 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Accept", "Content-Type", "X-Requested-With", "X-File-Name"],
 )
 
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
 app.include_router(catatan_router, prefix="/api/catatan", tags=["catatan"])
+app.include_router(source_router, prefix="/api/sources", tags=["sources"])
 app.include_router(jadwal_router, prefix="/api/jadwal", tags=["jadwal"])
 if tasks_router is not None:
     app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
@@ -84,7 +86,7 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
 
     if request.url.path.startswith(
-        ("/api/auth", "/api/gym", "/api/catatan", "/api/jadwal", "/api/tasks")
+        ("/api/auth", "/api/gym", "/api/catatan", "/api/sources", "/api/jadwal", "/api/tasks")
     ):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"

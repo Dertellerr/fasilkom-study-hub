@@ -33,141 +33,17 @@ export const matkulLabel = (id: MatkulId) =>
 
 /* ---------- Source Terdahulu ---------- */
 
-export type FileType = "PDF" | "DOCX" | "PPT" | "ZIP";
+// Source & set soal Gym tersimpan per akun di backend (app/lib/sources.ts).
+
+export type FileType = "PDF" | "DOCX" | "PPT" | "ZIP" | "TEKS";
 
 export const FILE_COLOR: Record<FileType, string> = {
   PDF: COLOR.peach,
   DOCX: COLOR.orange,
   PPT: COLOR.hot,
   ZIP: COLOR.apricot,
+  TEKS: COLOR.paper,
 };
-
-export type SourceItem = {
-  id: number;
-  origin: "perpus" | "kating";
-  type: FileType;
-  title: string;
-  sub: string;
-  matkul: MatkulId;
-  access: "PUBLIK" | "PRIVAT";
-  tag: string;
-  /** Tanggal diunggah (teks tampilan). */
-  date: string;
-  /** Daftar isi materi. Isi lengkapnya menyusul (sekarang kerangka). */
-  outline: string[];
-};
-
-export const SOURCES: SourceItem[] = [
-  {
-    id: 1,
-    origin: "kating",
-    type: "PDF",
-    title: "Rangkuman UTS Kalkulus 1",
-    sub: "Kalkulus 1 · dari kating",
-    matkul: "kalkulus1",
-    access: "PUBLIK",
-    tag: "UTS",
-    date: "14 Okt 2026",
-    outline: ["Limit & Kekontinuan", "Turunan", "Aplikasi Turunan", "Integral Tak Tentu", "Integral Tentu", "Contoh Soal UTS"],
-  },
-  {
-    id: 2,
-    origin: "kating",
-    type: "DOCX",
-    title: "Rekap Soal UAS PSD",
-    sub: "Pengantar Sistem Digital",
-    matkul: "psd",
-    access: "PUBLIK",
-    tag: "UAS",
-    date: "2 Des 2025",
-    outline: ["Sistem Bilangan", "Aljabar Boolean", "Rangkaian Kombinasional", "Flip-Flop", "Register & Counter", "Pembahasan Soal"],
-  },
-  {
-    id: 3,
-    origin: "kating",
-    type: "PDF",
-    title: "Catatan DDP 1: Rekursi",
-    sub: "Dasar-Dasar Pemrograman 1",
-    matkul: "ddp1",
-    access: "PRIVAT",
-    tag: "CATATAN",
-    date: "20 Okt 2026",
-    outline: ["Apa itu Rekursi", "Base Case & Recursive Case", "Call Stack", "Rekursi pada List", "Rekursi vs Iterasi", "Latihan"],
-  },
-  {
-    id: 4,
-    origin: "kating",
-    type: "PPT",
-    title: "Kisi-kisi UTS Matdis",
-    sub: "Matematika Diskrit 1",
-    matkul: "matdis1",
-    access: "PUBLIK",
-    tag: "KISI-KISI",
-    date: "7 Okt 2026",
-    outline: ["Logika Proposisi", "Ekuivalensi Logika", "Logika Predikat", "Metode Pembuktian", "Himpunan", "Kisi-kisi Soal"],
-  },
-  {
-    id: 5,
-    origin: "kating",
-    type: "PDF",
-    title: "Contoh Laporan Praktikum",
-    sub: "Praktikum DDP 1",
-    matkul: "ddp1",
-    access: "PUBLIK",
-    tag: "LAPORAN",
-    date: "30 Sep 2026",
-    outline: ["Format Laporan", "Tujuan Praktikum", "Dasar Teori", "Langkah Kerja", "Hasil & Analisis", "Kesimpulan"],
-  },
-  {
-    id: 6,
-    origin: "kating",
-    type: "ZIP",
-    title: "Kumpulan Soal Tahun Lalu",
-    sub: "Kalkulus 1 · 3 tahun terakhir",
-    matkul: "kalkulus1",
-    access: "PRIVAT",
-    tag: "SOAL",
-    date: "1 Okt 2026",
-    outline: ["Soal UTS 2023", "Soal UTS 2024", "Soal UTS 2025", "Pola Soal yang Sering Keluar"],
-  },
-  // Contoh isi tab PERPUS (tidak ada di Figma).
-  {
-    id: 7,
-    origin: "perpus",
-    type: "PDF",
-    title: "Buku Kalkulus Bab 5: Integral",
-    sub: "Kalkulus 1 · koleksi perpus",
-    matkul: "kalkulus1",
-    access: "PUBLIK",
-    tag: "BUKU",
-    date: "5 Sep 2026",
-    outline: ["Antiturunan", "Integral Tak Tentu", "Teknik Substitusi", "Integral Tentu", "Teorema Dasar Kalkulus", "Luas Daerah"],
-  },
-  {
-    id: 8,
-    origin: "perpus",
-    type: "PDF",
-    title: "Modul Praktikum PSD",
-    sub: "Pengantar Sistem Digital",
-    matkul: "psd",
-    access: "PUBLIK",
-    tag: "MODUL",
-    date: "5 Sep 2026",
-    outline: ["Gerbang Logika", "Rangkaian Kombinasional", "Flip-Flop", "Register", "Counter", "Tugas Praktikum"],
-  },
-  {
-    id: 9,
-    origin: "perpus",
-    type: "PPT",
-    title: "Slide Logika Proposisi",
-    sub: "Matematika Diskrit 1",
-    matkul: "matdis1",
-    access: "PUBLIK",
-    tag: "SLIDE",
-    date: "9 Sep 2026",
-    outline: ["Proposisi", "Operator Logika", "Tabel Kebenaran", "Implikasi & Biimplikasi", "Tautologi & Kontradiksi", "Latihan"],
-  },
-];
 
 /* ---------- Materi Dosen / Asdos ---------- */
 
@@ -191,54 +67,6 @@ export const MATERI: {
     { role: "ASDOS", text: "Latihan soal asistensi" },
   ],
 }));
-
-/* ---------- Soal / Gym ---------- */
-
-// Setiap set soal diambil dari satu Source Terdahulu supaya relevan.
-
-export const GYM_SETS = [
-  {
-    slug: "integral",
-    sourceId: 7,
-    matkul: "kalkulus1",
-    title: "Latihan UTS: Integral",
-    sub: "20 soal · 45 menit",
-    level: "MEDIUM",
-  },
-  {
-    slug: "register-counter",
-    sourceId: 8,
-    matkul: "psd",
-    title: "Quiz Register & Counter",
-    sub: "15 soal · 30 menit",
-    level: "MUDAH",
-  },
-  {
-    slug: "rekursi",
-    sourceId: 3,
-    matkul: "ddp1",
-    title: "Try Out Rekursi",
-    sub: "25 soal · 60 menit",
-    level: "SULIT",
-  },
-  {
-    slug: "logika",
-    sourceId: 9,
-    matkul: "matdis1",
-    title: "Latihan Logika",
-    sub: "10 soal · 20 menit",
-    level: "MUDAH",
-  },
-] satisfies {
-  /** Dipakai di alamat halaman latihan: /gym/<slug> */
-  slug: string;
-  /** Source Terdahulu asal soal-soal set ini. */
-  sourceId: number;
-  matkul: MatkulId;
-  title: string;
-  sub: string;
-  level: string;
-}[];
 
 /* ---------- Tugas ---------- */
 

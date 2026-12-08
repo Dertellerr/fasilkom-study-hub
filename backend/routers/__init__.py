@@ -4,6 +4,7 @@ from .auth import router as auth_router
 from .catatan import router as catatan_router
 from .gym import router as gym_router
 from .health import router as health_router
+from .source import router as source_router
 from .jadwal import router as jadwal_router
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ __all__ = [
     "auth_router",
     "catatan_router",
     "gym_router",
-    "health_router",
+    "health_router", "source_router",
     "jadwal_router",
     "tasks_router",
 ]
