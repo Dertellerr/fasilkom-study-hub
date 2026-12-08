@@ -23,6 +23,8 @@ from backend.schemas.source import (
     GymSetOut,
     GymSetSave,
     GymSetSummary,
+    SourceChatOut,
+    SourceChatSave,
     SourceCreate,
     SourceList,
     SourceOut,
@@ -198,4 +200,42 @@ def remove_gym_set(
     session: Session = Depends(get_session),
 ) -> OkResult:
     _run(lambda: svc.delete_gym_set(session, user.username, source_id))
+    return OkResult()
+
+
+# ---------- Sesi Chat Panda ----------
+
+
+@router.get("/{source_id}/chat", response_model=SourceChatOut)
+def get_chat(
+    source_id: int,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> SourceChatOut:
+    """404 berarti Panda belum membaca source ini (tampilkan MULAI CHAT PANDA)."""
+
+    return SourceChatOut.from_model(_run(lambda: svc.get_chat(session, user.username, source_id)))
+
+
+@router.put("/{source_id}/chat", response_model=SourceChatOut)
+def put_chat(
+    source_id: int,
+    payload: SourceChatSave,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> SourceChatOut:
+    """Simpan catatan baca (setelah MULAI CHAT PANDA) dan/atau riwayat chat."""
+
+    return SourceChatOut.from_model(
+        _run(lambda: svc.save_chat(session, user.username, source_id, payload))
+    )
+
+
+@router.delete("/{source_id}/chat", response_model=OkResult)
+def remove_chat(
+    source_id: int,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> OkResult:
+    _run(lambda: svc.delete_chat(session, user.username, source_id))
     return OkResult()

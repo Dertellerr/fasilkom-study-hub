@@ -21,7 +21,8 @@ export class AiError extends Error {
   }
 }
 
-type Msg = { role: "user" | "assistant"; content: string };
+// Isi pesan boleh teks biasa atau blok (mis. dokumen PDF + teks).
+type Msg = Anthropic.Beta.BetaMessageParam;
 
 // Satu permintaan ke Claude. Kalau `schema` diisi, jawabannya dijamin JSON
 // sesuai skema itu (structured outputs).

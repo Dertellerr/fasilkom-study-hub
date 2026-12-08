@@ -8,6 +8,7 @@ Source dan Catatan selalu sama.
 Struktur:
     source_items    source unggahan akun (metadata, teks materi, berkas asli)
     source_gym_sets satu set soal Gym per source (soal disimpan sebagai JSON)
+    source_chats    sesi Chat Panda per source: catatan baca AI + riwayat chat
 """
 
 from __future__ import annotations
@@ -80,6 +81,9 @@ class SourceItem(Base):
     gym_set: Mapped[SourceGymSet | None] = relationship(
         back_populates="source", cascade="all, delete-orphan", uselist=False
     )
+    chat: Mapped[SourceChat | None] = relationship(
+        back_populates="source", cascade="all, delete-orphan", uselist=False
+    )
 
 
 class SourceGymSet(Base):
@@ -115,3 +119,35 @@ class SourceGymSet(Base):
     )
 
     source: Mapped[SourceItem] = relationship(back_populates="gym_set")
+
+
+class SourceChat(Base):
+    """Sesi Chat Panda: AI membaca source ini sekali (catatan baca), lalu
+    catatan itu jadi landasan setiap jawaban. Disimpan supaya pengguna tidak
+    perlu menekan MULAI CHAT PANDA lagi saat kembali ke halaman."""
+
+    __tablename__ = "source_chats"
+    __table_args__ = (Index("ix_source_chats_username", "username"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(120), nullable=False)
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("source_items.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    # Catatan hasil AI membaca berkas asli / teks materi.
+    notes: Mapped[str] = mapped_column(Text, nullable=False)
+    # Riwayat chat (JSON [{role, content}]), sudah divalidasi skema Pydantic.
+    messages_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    # Kapan materi terakhir dibaca; dibandingkan dengan updated_at source
+    # untuk tahu apakah materi berubah setelah dibaca.
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    source: Mapped[SourceItem] = relationship(back_populates="chat")

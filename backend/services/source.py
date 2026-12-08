@@ -13,8 +13,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, defer, selectinload, undefer
 
 from backend.models.catatan import CatatanMatkul
-from backend.models.source import SourceGymSet, SourceItem
-from backend.schemas.source import GymSetSave, SourceCreate, SourceUpdate
+from backend.models.source import SourceChat, SourceGymSet, SourceItem, utcnow
+from backend.schemas.source import (
+    GymSetSave,
+    SourceChatSave,
+    SourceCreate,
+    SourceUpdate,
+)
 from backend.services.catatan import CatatanError, ensure_defaults
 from backend.services.extract import extract_text, type_from_filename
 
@@ -114,7 +119,7 @@ def update_source(
 
 def delete_source(session: Session, username: str, source_id: int) -> None:
     item = get_source(session, username, source_id)
-    session.delete(item)  # set soal Gym ikut terhapus (cascade)
+    session.delete(item)  # set soal Gym dan sesi Chat Panda ikut terhapus (cascade)
     session.commit()
 
 
@@ -215,4 +220,52 @@ def save_gym_set(
 
 def delete_gym_set(session: Session, username: str, source_id: int) -> None:
     session.delete(get_gym_set(session, username, source_id))
+    session.commit()
+
+
+# ---------- Sesi Chat Panda ----------
+
+
+def get_chat(session: Session, username: str, source_id: int) -> SourceChat:
+    get_source(session, username, source_id)
+    chat = session.scalar(
+        select(SourceChat).where(
+            SourceChat.source_id == source_id, SourceChat.username == username
+        )
+    )
+    if chat is None:
+        raise _not_found("Sesi Chat Panda")
+    return chat
+
+
+def save_chat(
+    session: Session, username: str, source_id: int, payload: SourceChatSave
+) -> SourceChat:
+    """Buat sesi (wajib ``notes``) atau perbarui riwayat chat. ``notes`` baru
+    berarti materi dibaca ulang, jadi ``read_at`` ikut diperbarui."""
+
+    item = get_source(session, username, source_id)
+    chat = session.scalar(select(SourceChat).where(SourceChat.source_id == item.id))
+    if chat is None:
+        if payload.notes is None:
+            raise SourceError(
+                422,
+                "not_started",
+                "Tekan MULAI CHAT PANDA dulu supaya Panda membaca materinya.",
+            )
+        chat = SourceChat(username=username, source_id=item.id)
+        session.add(chat)
+    if payload.notes is not None:
+        chat.notes = payload.notes.strip()
+        chat.read_at = utcnow()
+    chat.messages_json = json.dumps(
+        [m.model_dump() for m in payload.messages], ensure_ascii=False
+    )
+    session.commit()
+    session.expire_all()
+    return get_chat(session, username, source_id)
+
+
+def delete_chat(session: Session, username: str, source_id: int) -> None:
+    session.delete(get_chat(session, username, source_id))
     session.commit()

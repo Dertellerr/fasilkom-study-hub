@@ -90,6 +90,53 @@ export async function downloadSourceFile(src: Pick<Source, "id" | "file">) {
   saveBlobAs(blob, src.file.name);
 }
 
+export const isPdfSource = (src: Pick<Source, "file">) =>
+  !!src.file && (src.file.mime === "application/pdf" || /\.pdf$/i.test(src.file.name));
+
+// Ambil berkas PDF asli untuk ditampilkan di halaman (bukan diunduh). Hanya
+// berkas yang benar-benar PDF (diawali %PDF-) yang dibuatkan URL blob.
+export async function loadSourcePdfUrl(sourceId: number): Promise<string> {
+  const buf = await (await apiSend(`/sources/${sourceId}/file`)).arrayBuffer();
+  const head = new TextDecoder("latin1").decode(new Uint8Array(buf, 0, Math.min(5, buf.byteLength)));
+  if (head !== "%PDF-") throw new Error("Berkas lampiran bukan PDF yang valid.");
+  return URL.createObjectURL(new Blob([buf], { type: "application/pdf" }));
+}
+
+/* ---------- Sesi Chat Panda ---------- */
+
+export type ChatMsg = { role: "user" | "assistant"; content: string };
+
+export type SourceChat = {
+  notes: string; // catatan baca AI, landasan setiap jawaban
+  messages: ChatMsg[];
+  readAt: string;
+  updatedAt: string;
+};
+
+export const MAX_CHAT_MESSAGES = 100;
+
+// null = Panda belum membaca source ini.
+export async function getSourceChat(sourceId: number): Promise<SourceChat | null> {
+  try {
+    return await apiJson<SourceChat>(`/sources/${sourceId}/chat`);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  }
+}
+
+// `notes` hanya diisi setelah membaca (ulang); tanpa notes = simpan riwayat saja.
+export const saveSourceChat = (
+  sourceId: number,
+  input: { notes?: string; messages: ChatMsg[] },
+) =>
+  apiJson<SourceChat>(`/sources/${sourceId}/chat`, "PUT", {
+    ...input,
+    messages: input.messages
+      .slice(-MAX_CHAT_MESSAGES)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
+  });
+
 /* ---------- Set soal Gym ---------- */
 
 export const gymSlug = (sourceId: number) => `source-${sourceId}`;

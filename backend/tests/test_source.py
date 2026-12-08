@@ -5,7 +5,7 @@ import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from backend.config import Settings, get_settings
 from backend.db import get_engine
@@ -17,7 +17,7 @@ from backend.models.catatan import (
     CatatanPertemuan,
     CatatanSticky,
 )
-from backend.models.source import SourceGymSet, SourceItem
+from backend.models.source import SourceChat, SourceGymSet, SourceItem
 from backend.services.source import MAX_SOURCE_BYTES
 
 
@@ -46,6 +46,7 @@ def client():
         with TestClient(app) as test_client:
             with get_engine().begin() as connection:
                 for model in (
+                    SourceChat,
                     SourceGymSet,
                     SourceItem,
                     CatatanAttachment,
@@ -310,3 +311,66 @@ def test_sources_are_isolated(client: TestClient) -> None:
     _login(client, "dimas.pamungkas")
     assert [s["title"] for s in client.get("/api/sources").json()["sources"]] == ["Punya Dimas"]
     assert client.get(f"/api/sources/{sid}/gym-set").json()["questionCount"] == 1
+
+
+def test_chat_panda_session_is_saved(client: TestClient) -> None:
+    _login(client, "dimas.pamungkas")
+    sid = _create(client, content="Integral tentu.")["id"]
+    url = f"/api/sources/{sid}/chat"
+
+    # Belum dibaca: 404, dan tidak bisa menyimpan chat tanpa catatan baca.
+    assert client.get(url).status_code == 404
+    started = client.put(url, json={"messages": [{"role": "user", "content": "halo"}]})
+    assert started.status_code == 422
+    assert started.json()["detail"]["code"] == "not_started"
+
+    saved = client.put(
+        url,
+        json={"notes": "Catatan: integral tentu = luas.", "messages": [
+            {"role": "assistant", "content": "Panda sudah membaca."}
+        ]},
+    )
+    assert saved.status_code == 200, saved.text
+    read_at = saved.json()["readAt"]
+
+    # Kembali ke halaman: sesi masih ada, tidak perlu membaca ulang.
+    chat = client.get(url).json()
+    assert chat["notes"] == "Catatan: integral tentu = luas."
+    assert chat["messages"] == [{"role": "assistant", "content": "Panda sudah membaca."}]
+
+    # Simpan riwayat saja: catatan dan waktu baca tetap.
+    history = [
+        {"role": "assistant", "content": "Panda sudah membaca."},
+        {"role": "user", "content": "Apa itu integral?"},
+        {"role": "assistant", "content": "Luas di bawah kurva."},
+    ]
+    updated = client.put(url, json={"messages": history}).json()
+    assert updated["notes"] == "Catatan: integral tentu = luas."
+    assert updated["readAt"] == read_at
+    assert updated["messages"] == history
+
+    bad = client.put(url, json={"messages": [{"role": "system", "content": "x"}]})
+    assert bad.status_code == 422
+    too_many = client.put(url, json={"messages": [{"role": "user", "content": "x"}] * 101})
+    assert too_many.status_code == 422
+
+    assert client.delete(url).json() == {"ok": True}
+    assert client.get(url).status_code == 404
+
+
+def test_chat_panda_is_isolated_and_deleted_with_source(client: TestClient) -> None:
+    _login(client, "dimas.pamungkas")
+    sid = _create(client, content="Rahasia.")["id"]
+    url = f"/api/sources/{sid}/chat"
+    client.put(url, json={"notes": "catatan dimas", "messages": []})
+
+    _login(client, "budi.santoso")
+    assert client.get(url).status_code == 404
+    assert client.put(url, json={"notes": "nyusup", "messages": []}).status_code == 404
+    assert client.delete(url).status_code == 404
+
+    _login(client, "dimas.pamungkas")
+    assert client.get(url).json()["notes"] == "catatan dimas"
+    assert client.delete(f"/api/sources/{sid}").status_code == 200
+    with get_engine().begin() as connection:
+        assert connection.execute(select(SourceChat.id)).first() is None
