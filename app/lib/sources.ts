@@ -13,6 +13,7 @@ export type Source = {
   title: string;
   type: SourceType;
   access: SourceAccess;
+  origin: "upload" | "scele";
   matkul: MatkulRef;
   content: string; // kosong di daftar; terisi saat dibuka
   file: { name: string; mime: string; size: number } | null;

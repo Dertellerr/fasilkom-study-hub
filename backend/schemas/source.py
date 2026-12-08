@@ -49,6 +49,7 @@ class SourceOut(ApiModel):
     title: str
     type: SourceType
     access: SourceAccess
+    origin: Literal["upload", "scele"] = "upload"
     matkul: MatkulRef
     content: str
     file: SourceFile | None = None
@@ -66,6 +67,7 @@ class SourceOut(ApiModel):
             title=str(getattr(item, "title")),
             type=getattr(item, "type"),
             access=getattr(item, "access"),
+            origin=getattr(item, "origin", None) or "upload",
             matkul=MatkulRef(id=matkul.id, code=matkul.code, name=matkul.name),
             content=str(getattr(item, "content")) if with_content else "",
             file=(

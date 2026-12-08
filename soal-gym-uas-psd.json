@@ -1,0 +1,239 @@
+{
+  "title": "UAS PSD 16 Des 2025 (Pilihan Ganda)",
+  "questions": [
+    {
+      "topic": "Soal 1 · Micro-operation",
+      "level": "MUDAH",
+      "text": "Register 8-bit: A = 00101010, B = 11001010, C = 10101111, D = 10111001.\nLangkah 1: A ← A + B, D ← sr D\nLangkah 2: C ← B − C, A ← not D\nBerapa nilai register C setelah langkah 2?",
+      "options": ["00011011", "11100101", "01111001", "00011100"],
+      "answer": 0,
+      "hint": "B tidak berubah di langkah 1. Hitung 11001010 − 10101111 dalam desimal.",
+      "explanation": "B = 11001010 = 202 dan C = 10101111 = 175. B − C = 27 = 00011011."
+    },
+    {
+      "topic": "Soal 1 · Micro-operation",
+      "level": "MEDIUM",
+      "text": "Kondisi awal: A = 00101010, B = 11001010, C = 10101111, D = 10111001. Dijalankan berurutan:\n1) A ← A + B, D ← sr D\n2) C ← B − C, A ← not D\n3) B ← B or C, D ← A + 1\n4) C ← C and D, A ← A xor B\nBerapa nilai register A setelah langkah 4?",
+      "options": ["10100011", "01111000", "11011011", "01111001"],
+      "answer": 1,
+      "hint": "Kerjakan langkah demi langkah. Operasi dalam satu langkah memakai nilai sebelum langkah itu.",
+      "explanation": "1) A = 11110100, D = 01011100.\n2) C = 00011011, A = not D = 10100011.\n3) B = 11001010 or 00011011 = 11011011, D = A + 1 = 10100100.\n4) C = 00011011 and 10100100 = 00000000, A = 10100011 xor 11011011 = 01111000."
+    },
+    {
+      "topic": "Soal 2 · Rangkaian T flip-flop",
+      "level": "SULIT",
+      "text": "Rangkaian soal 2 memakai T flip-flop A dan B, input X, dan output Y. Dari gambarnya diperoleh:\nTA = ((A·X) ⊕ (B·X))'\nTB = A' ⊕ X\nY = (A + B)·X'\nMesin apakah ini, dan berapa next state AB serta output Y saat X = 0 dan AB = 11?",
+      "options": ["Mealy; AB berikutnya 01, Y = 1", "Moore; AB berikutnya 01, Y = 1", "Mealy; AB berikutnya 11, Y = 1", "Mealy; AB berikutnya 10, Y = 0"],
+      "answer": 0,
+      "hint": "Pada T flip-flop, Q(t+1) = Q ⊕ T. Lihat apakah X muncul di persamaan Y.",
+      "explanation": "TA = ((1·0) ⊕ (1·0))' = (0 ⊕ 0)' = 1, jadi A berubah 1 → 0. TB = A' ⊕ X = 0 ⊕ 0 = 0, jadi B tetap 1. Next state AB = 01. Y = (1 + 1)·1 = 1. Karena Y bergantung pada X, mesinnya Mealy. Di UAS, kolom A(t+1) untuk baris X=0, A=1 adalah satu-satunya bagian yang keliru (A harus jadi 0 karena TA = 1)."
+    },
+    {
+      "topic": "Soal 3 · Prime implicant",
+      "level": "MEDIUM",
+      "text": "F = Σm(0,2,4,5,6,8,10,11,13,15). Manakah implicant berikut yang BUKAN prime implicant?",
+      "options": ["A'BC'", "ABD", "A'C'D'", "BC'D"],
+      "answer": 2,
+      "hint": "Implicant bukan prime kalau seluruhnya tercakup oleh implicant lain yang lebih besar.",
+      "explanation": "A'C'D' hanya menutup m0 dan m4, padahal keduanya sudah tercakup A'D' (m0, m2, m4, m6). Karena itu A'C'D' bukan PI. Hal yang sama berlaku untuk AB'D' yang tercakup B'D'. A'BC', ABD, dan BC'D adalah PI."
+    },
+    {
+      "topic": "Soal 3 · Essential prime implicant",
+      "level": "MEDIUM",
+      "text": "F = Σm(0,2,4,5,6,8,10,11,13,15). Pasangan manakah yang keduanya merupakan Essential Prime Implicant (EPI)?",
+      "options": ["B'D' dan ACD", "A'D' dan ABD", "AB'C dan BC'D", "B'D' dan A'D'"],
+      "answer": 3,
+      "hint": "Cari minterm yang hanya ditutup oleh satu PI.",
+      "explanation": "Minterm 8 hanya ditutup oleh B'D', dan minterm 6 hanya oleh A'D', jadi keduanya EPI. PI lain (A'BC', ACD, AB'C, ABD, BC'D) bukan EPI karena setiap mintermnya juga ditutup PI lain."
+    },
+    {
+      "topic": "Soal 4 · State table D flip-flop",
+      "level": "MEDIUM",
+      "text": "Rangkaian soal 4 memakai D flip-flop A dan B, input X, dan output Z. Dari gambarnya diperoleh:\nDA = X ⊕ B'\nDB = A + X\nZ = A ⊕ B\nMesin apakah ini, dan berapa A(t+1)B(t+1) serta Z saat A(t)B(t) = 01 dan X = 0?",
+      "options": ["Mealy; 00, Z = 1", "Moore; 10, Z = 1", "Moore; 00, Z = 1", "Moore; 01, Z = 0"],
+      "answer": 2,
+      "hint": "Pada D flip-flop, next state = D. Lihat apakah Z bergantung pada X.",
+      "explanation": "DA = 0 ⊕ 0 = 0 dan DB = 0 + 0 = 0, jadi next state 00. Z = 0 ⊕ 1 = 1. Z hanya bergantung pada state (A dan B), jadi mesinnya Moore."
+    },
+    {
+      "topic": "Soal 5 · Counter JK flip-flop",
+      "level": "MEDIUM",
+      "text": "Counter dengan urutan QA QB: 00 → 01 → 11 → 10 → 00 dibangun dari dua JK flip-flop. Persamaan minimal untuk JB dan KB adalah...",
+      "options": ["JB = QA, KB = QA'", "JB = QB', KB = QB", "JB = 1, KB = QA", "JB = QA', KB = QA"],
+      "answer": 3,
+      "hint": "Excitation JK: 0→0 (J=0, K=X), 0→1 (J=1, K=X), 1→0 (J=X, K=1), 1→1 (J=X, K=0).",
+      "explanation": "QB: 00→01 (0→1: JB=1, KB=X), 01→11 (1→1: JB=X, KB=0), 11→10 (1→0: JB=X, KB=1), 10→00 (0→0: JB=0, KB=X). Jadi JB = QA' dan KB = QA. Dengan cara yang sama, JA = QB dan KA = QB'."
+    },
+    {
+      "topic": "Soal 6 · RS flip-flop",
+      "level": "MUDAH",
+      "text": "State diagram dua state: A → A (R = X, S = 0), A → B (R = 0, S = 1), B → A (R = 1, S = 0), B → B (R = 0, S = X). Agar diagram ini menggambarkan RS flip-flop, nilai state A dan B adalah...",
+      "options": ["A = 1, B = 0", "A = 0, B = 1", "A = 0, B = 0", "A = 1, B = 1"],
+      "answer": 1,
+      "hint": "S = 1 melakukan set (Q = 1), R = 1 melakukan reset (Q = 0).",
+      "explanation": "S = 1 memindahkan A ke B, berarti B adalah kondisi set (Q = 1). R = 1 memindahkan B ke A, berarti A adalah kondisi reset (Q = 0). Jadi A = 0 dan B = 1."
+    },
+    {
+      "topic": "Soal 7 · State diagram Moore",
+      "level": "MEDIUM",
+      "text": "Mesin Moore dengan state awal q0: q0/1 (a→q1, b→q3), q1/0 (a→q3, b→q1), q2/0 (a→q0, b→q3), q3/1 (a→q3, b→q2). Untuk input \"ababb\", jika output dicatat mulai dari state awal q0 lalu setiap state yang dimasuki, output-nya adalah...",
+      "options": ["00101", "10010", "100101", "100111"],
+      "answer": 2,
+      "hint": "Telusuri state satu per satu. Pada mesin Moore, output melekat pada state.",
+      "explanation": "Jalur state: q0 → q1 → q1 → q3 → q2 → q3, dengan output 1, 0, 0, 1, 0, 1 = 100101. Tanpa output state awal hasilnya 00101, dan jawaban itu dinilai salah di UAS. Jadi kemungkinan besar output state awal memang ikut dihitung."
+    },
+    {
+      "topic": "Soal 9 · Komponen sekuensial",
+      "level": "MUDAH",
+      "text": "Dari Half Adder, 3-to-8 Decoder, Ripple Counter, Arithmetic Logic Unit, dan Shift Register, pasangan manakah yang keduanya rangkaian sekuensial?",
+      "options": ["Half Adder dan Shift Register", "3-to-8 Decoder dan Ripple Counter", "Shift Register dan Ripple Counter", "Arithmetic Logic Unit dan Shift Register"],
+      "answer": 2,
+      "hint": "Rangkaian sekuensial memiliki elemen penyimpan (flip-flop).",
+      "explanation": "Shift Register dan Ripple Counter tersusun dari flip-flop, jadi keduanya sekuensial. Half Adder, decoder, dan ALU adalah rangkaian kombinasional."
+    },
+    {
+      "topic": "Soal 11 · Register dengan Load",
+      "level": "MEDIUM",
+      "text": "Register 4-bit dari D flip-flop dengan clock flip-flop = Clk OR (NOT Load). Apa yang terjadi selama Load = 0?",
+      "options": ["Register memuat D3–D0 pada setiap tepi naik Clk", "Clock flip-flop tertahan 1 sehingga isi register tetap (hold)", "Register di-reset menjadi 0000", "Isi register bergeser satu bit ke kanan"],
+      "answer": 1,
+      "hint": "Hitung Clk OR 1.",
+      "explanation": "Saat Load = 0, NOT Load = 1, sehingga clock flip-flop = Clk OR 1 = 1 terus-menerus. Tidak ada tepi naik, jadi isi register tetap. Saat Load = 1, clock flip-flop = Clk dan D dimuat pada tepi naik. Hati-hati: jika Load berubah dari 1 ke 0 ketika Clk sedang 0, clock flip-flop naik dari 0 ke 1 dan D ikut termuat sekali."
+    },
+    {
+      "topic": "Soal 13 · Shift register SRG4",
+      "level": "MUDAH",
+      "text": "SRG4 (shift right): Shift = 1 menggeser ke kanan dengan Serial Input masuk ke Q3, Shift = 0 memuat paralel. Pada t, Shift = 0 dan Par_Input = 0011, sehingga Q3Q2Q1Q0 = 0011. Pada t+1, Shift = 1, Par_Input = 0111, dan Serial Input = 1. Isi register sekarang adalah...",
+      "options": ["1001", "0111", "0110", "1100"],
+      "answer": 0,
+      "hint": "Saat Shift = 1, input paralel diabaikan.",
+      "explanation": "Geser kanan dengan Serial Input 1: Q3 = 1, Q2 = 0, Q1 = 0, Q0 = 1. Hasilnya 1001. Par_Input 0111 diabaikan karena Shift = 1."
+    },
+    {
+      "topic": "Soal 13 · Transfer serial Reg_A dan Reg_B",
+      "level": "SULIT",
+      "text": "Reg_A dan Reg_B adalah SRG4. Serial input Reg_B = SO_A (Q0 milik Reg_A). Serial input Reg_A dipilih MUX: 00 → 0, 01 → 1, 10 → SO_A, 11 → SO_B. Pada t, keduanya memuat paralel: Reg_A = 0111, Reg_B = 1101. Pada t+1, Shift_A = 1, Shift_B = 1, dan Input_Select = 00. Isi kedua register sekarang adalah...",
+      "options": ["Reg_A = 0011, Reg_B = 1110", "Reg_A = 1011, Reg_B = 1101", "Reg_A = 0011, Reg_B = 0110", "Reg_A = 1001, Reg_B = 1110"],
+      "answer": 0,
+      "hint": "Kedua register bergeser pada tepi clock yang sama, dan Reg_B menerima Q0 lama milik Reg_A.",
+      "explanation": "Input_Select = 00, jadi serial input Reg_A = 0 dan Reg_A menjadi 0111 → 0011. Serial input Reg_B = Q0 lama Reg_A = 1, jadi Reg_B menjadi 1101 → 1110."
+    },
+    {
+      "topic": "Soal 14 · Register file dan ALU",
+      "level": "MEDIUM",
+      "text": "Register file 4 register dengan WA (alamat tulis), RAA/RAB (alamat baca OutA/OutB), dan MUX Src (0 = Data_In, 1 = hasil ALU). OpMode ALU: 00 = Adder, 01 = Subtractor, 10 = AND, 11 = OR. Sinyal yang benar untuk R2 = R0 + R3 adalah...",
+      "options": ["Data_In = XXXX, Src = 0, WA = 10, RAA = 00, RAB = 11, OpMode = 00", "Data_In = XXXX, Src = 1, WA = 01, RAA = 00, RAB = 11, OpMode = 00", "Data_In = XXXX, Src = 1, WA = 10, RAA = 00, RAB = 11, OpMode = 01", "Data_In = XXXX, Src = 1, WA = 10, RAA = 00, RAB = 11, OpMode = 00"],
+      "answer": 3,
+      "hint": "Tujuan R2 menentukan WA. Hasil penjumlahan harus masuk lewat MUX.",
+      "explanation": "Hasil ALU yang ditulis, jadi Src = 1 dan Data_In tidak dipakai (XXXX). Tujuannya R2, jadi WA = 10. Operand-nya R0 dan R3, jadi RAA = 00 dan RAB = 11. Penjumlahan memakai Adder, jadi OpMode = 00."
+    },
+    {
+      "topic": "Soal 15 · RAM 16 × 4",
+      "level": "MUDAH",
+      "text": "RAM 16 × 4 tersusun dari 64 RAM cell dalam 8 baris × 8 kolom dengan coincident selection. Berapa bit alamat memori, dan berapa ukuran column decoder serta row decoder?",
+      "options": ["6 bit; column 3-to-8; row 3-to-8", "4 bit; column 1-to-2; row 3-to-8", "4 bit; column 2-to-4; row 2-to-4", "4 bit; column 3-to-8; row 1-to-2"],
+      "answer": 1,
+      "hint": "Satu baris berisi 8 cell, padahal satu word hanya 4 bit.",
+      "explanation": "16 word membutuhkan 4 bit alamat. Setiap baris (8 cell) memuat 2 word 4-bit, sehingga ada 8 baris (row decoder 3-to-8) dan 2 word per baris (column decoder 1-to-2)."
+    },
+    {
+      "topic": "Soal 16 · Duplikasi register",
+      "level": "MUDAH",
+      "text": "Register file 4 register dengan WA (alamat tulis), RA (alamat baca ke Data_out), dan MUX Source (0 = Data_in, 1 = Data_out). Agar isi Reg2 diduplikasi ke Reg3, sinyal kendalinya adalah...",
+      "options": ["WA = 10, Source = 1, Data_in = XXXX, RA = 11", "WA = 11, Source = 0, Data_in = XXXX, RA = 10", "WA = 11, Source = 1, Data_in = XXXX, RA = 10", "WA = 11, Source = 1, Data_in = 0010, RA = 10"],
+      "answer": 2,
+      "hint": "Baca dari Reg2, tulis ke Reg3, dan data diambil dari Data_out.",
+      "explanation": "RA = 10 membaca Reg2 ke Data_out. Source = 1 memilih Data_out sebagai data tulis, sehingga Data_in tidak dipakai (XXXX). WA = 11 menulis ke Reg3."
+    },
+    {
+      "topic": "Soal 17 · RAM 8 × 2",
+      "level": "MEDIUM",
+      "text": "RAM 8 × 2 dari 16 RAM cell (4 baris × 4 kolom). Row decoder 2-to-4 memakai A2 A1, column decoder 1-to-2 memakai A0. Cara penulisan: word 0 berisi \"10\" berarti RAM cell 0 = 0 dan RAM cell 1 = 1. Untuk menulis \"01\" ke word 4, setting yang benar adalah...",
+      "options": ["Read/Write' = 1; A2A1 = 10; A0 = 0; RAM cell 8 = 1, RAM cell 9 = 0", "Read/Write' = 0; A2A1 = 10 (row 2); A0 = 0; RAM cell 8 = 1, RAM cell 9 = 0", "Read/Write' = 0; A2A1 = 01 (row 1); A0 = 0; RAM cell 4 = 1, RAM cell 5 = 0", "Read/Write' = 0; A2A1 = 10 (row 2); A0 = 0; RAM cell 8 = 0, RAM cell 9 = 1"],
+      "answer": 1,
+      "hint": "Word 4 = 100 dalam biner. Bit paling kanan masuk ke cell bernomor lebih kecil.",
+      "explanation": "Word 4 = 100, jadi A2A1 = 10 (output row decoder nomor 2, cell 8–11) dan A0 = 0 (output column decoder nomor 0, cell 8 dan 9). Menulis berarti Read/Write' = 0. Dari \"01\", bit kanan (1) masuk ke cell 8 dan bit kiri (0) ke cell 9."
+    },
+    {
+      "topic": "Soal 18 · Next state table Mealy",
+      "level": "MEDIUM",
+      "text": "Mesin Mealy dengan 2 D flip-flop:\nD1 = (Q0·X') + (Q1·X·Q0')\nD0 = X\nZ = Q1·Q0'·X\nJika X = 1 dan Q1Q0 = 10, maka next state Q1Q0 dan output Z adalah...",
+      "options": ["Q1Q0 = 01, Z = 1", "Q1Q0 = 11, Z = 0", "Q1Q0 = 10, Z = 1", "Q1Q0 = 11, Z = 1"],
+      "answer": 3,
+      "hint": "Substitusikan X = 1, Q1 = 1, Q0 = 0.",
+      "explanation": "D1 = (0·0) + (1·1·1) = 1, D0 = X = 1, jadi next state 11. Z = 1·1·1 = 1. Tabel lengkap (X Q1 Q0 → Q1 Q0 Z): 000→000, 001→100, 010→000, 011→100, 100→010, 101→010, 110→111, 111→010."
+    },
+    {
+      "topic": "Soal 20 · FSM dispenser (T1)",
+      "level": "MEDIUM",
+      "text": "FSM Moore dispenser air: K(00) Idle, L(01) Start Detect, M(11) Flowing, N(10) Cooldown. Transisi: K: X=1→L; L: X=1→M, X=0→K; M: X=0→N; N: kembali ke K. Dengan T flip-flop (Q1, Q0), persamaan T1 adalah...",
+      "options": ["T1 = X'Q0 + XQ1'Q0'", "T1 = Q1Q0' + XQ1'Q0", "T1 = Q1Q0 + XQ1'Q0", "T1 = Q1Q0' + X'Q1'Q0"],
+      "answer": 1,
+      "hint": "T = Q(t) ⊕ Q(t+1). Cari baris dengan Q1 yang berubah.",
+      "explanation": "Q1 berubah pada N(10) → K(00) untuk X = 0 maupun X = 1 (Q1Q0'), dan pada L(01) → M(11) saat X = 1 (XQ1'Q0). Jadi T1 = Q1Q0' + XQ1'Q0."
+    },
+    {
+      "topic": "Soal 20 · FSM dispenser (T0 dan Z)",
+      "level": "MEDIUM",
+      "text": "Masih FSM dispenser yang sama (K = 00, L = 01, M = 11, N = 10; output Z = 1 hanya saat Flowing). Persamaan T0 dan Z adalah...",
+      "options": ["T0 = XQ1'Q0' + X'Q0, Z = Q1Q0", "T0 = Q1Q0' + XQ1'Q0, Z = Q1Q0", "T0 = XQ1'Q0' + X'Q0, Z = Q1Q0'", "T0 = X'Q1'Q0' + XQ0, Z = Q1Q0"],
+      "answer": 0,
+      "hint": "Q0 berubah saat K→L, L→K, dan M→N.",
+      "explanation": "Q0 berubah pada K(00)→L(01) saat X=1 (XQ1'Q0'), L(01)→K(00) saat X=0, dan M(11)→N(10) saat X=0. Dua kasus terakhir digabung menjadi X'Q0. Jadi T0 = XQ1'Q0' + X'Q0. Z = 1 hanya di M(11), jadi Z = Q1Q0."
+    },
+    {
+      "topic": "Soal 21 · D flip-flop berantai",
+      "level": "MEDIUM",
+      "text": "Dua D flip-flop dengan D = Q' miliknya sendiri. A di-clock oleh Clk, sedangkan B di-clock oleh output A (tepi naik). Berawal dari AB = 10, setelah dua clock AB menjadi...",
+      "options": ["00", "01", "10", "11"],
+      "answer": 3,
+      "hint": "A toggle setiap clock. B hanya toggle saat A naik dari 0 ke 1.",
+      "explanation": "Clock 1: A berubah 1 → 0 (tepi turun, B tidak berubah), AB = 00. Clock 2: A berubah 0 → 1 (tepi naik), B toggle 0 → 1, AB = 11."
+    },
+    {
+      "topic": "Soal 22 · Shift register dengan XNOR",
+      "level": "MEDIUM",
+      "text": "Empat D flip-flop berantai QA → QB → QC → QD, dengan D milik QA = XNOR(QB, QC'). Jika pada t QA QB QC QD = 0011, berapa nilainya pada t+4?",
+      "options": ["1010", "1101", "0110", "1001"],
+      "answer": 1,
+      "hint": "XNOR(QB, QC') = QB ⊕ QC. Setiap clock: QD ← QC, QC ← QB, QB ← QA.",
+      "explanation": "t+1: QA = 0⊕1 = 1 → 1001. t+2: QA = 0⊕0 = 0 → 0100. t+3: QA = 1⊕0 = 1 → 1010. t+4: QA = 0⊕1 = 1 → 1101."
+    },
+    {
+      "topic": "Soal 23 · Pendeteksi urutan",
+      "level": "MUDAH",
+      "text": "Mesin Moore dengan state awal q0: q0/0 (a→q1, b→q0), q1/0 (a→q2, b→q0), q2/0 (a→q2, b→q3), q3/1 (a→q1, b→q0). Output bernilai 1 setiap kali mesin menemukan urutan input...",
+      "options": ["abb", "aab", "aba", "bab"],
+      "answer": 1,
+      "hint": "Cari jalur dari q0 ke q3, satu-satunya state dengan output 1.",
+      "explanation": "q0 -a→ q1 -a→ q2 -b→ q3. Huruf a tambahan tetap di q2 (a → q2), jadi \"aab\" (termasuk \"aaab\" dst.) membawa mesin ke q3 dengan output 1."
+    },
+    {
+      "topic": "Soal 23 · Pendeteksi urutan",
+      "level": "MEDIUM",
+      "text": "Dengan state diagram yang sama (q3/1 tercapai setelah urutan \"aab\"), untuk input \"aaabbabaaba\", berapa kali output bernilai 1 dan pada state apa mesin berakhir?",
+      "options": ["2 kali; berakhir di q1", "3 kali; berakhir di q1", "2 kali; berakhir di q3", "1 kali; berakhir di q2"],
+      "answer": 0,
+      "hint": "Telusuri: q0 → ... untuk setiap huruf.",
+      "explanation": "State setelah tiap input: q1 q2 q2 q3 q0 q1 q0 q1 q2 q3 q1, dengan output 0 0 0 1 0 0 0 0 0 1 0. Output 1 muncul dua kali (input ke-4 dan ke-10), dan mesin berakhir di q1."
+    },
+    {
+      "topic": "Soal 24 · Organisasi memori",
+      "level": "MEDIUM",
+      "text": "Memori 4 GB akan dibuat dari RAM chip 64M × 32 (word 32 bit). Berapa chip yang diperlukan, dan berapa ukuran decoder untuk memilih salah satu chip?",
+      "options": ["2 chip; decoder 1-to-2", "16 chip; decoder 4-to-16", "64 chip; decoder 6-to-64", "8 chip; decoder 3-to-8"],
+      "answer": 1,
+      "hint": "Satu chip = 64M × 4 byte = 256 MB.",
+      "explanation": "4 GB / 256 MB = 16 chip. Memilih 1 dari 16 chip membutuhkan decoder 4-to-16."
+    },
+    {
+      "topic": "Soal 24 · Organisasi memori",
+      "level": "SULIT",
+      "text": "Untuk memori 4 GB dari chip 64M × 32 (setiap alamat menunjuk satu word 32 bit): berapa address bit untuk seluruh memori, address bit untuk tiap chip, dan lebar Datain/Dataout?",
+      "options": ["30 bit; 29 bit per chip; 32 byte", "32 bit; 26 bit per chip; 32 bit", "30 bit; 26 bit per chip; 32 bit", "30 bit; 26 bit per chip; 4 bit"],
+      "answer": 2,
+      "hint": "4 GB = 2^30 word 32-bit, dan 64M = 2^26.",
+      "explanation": "Seluruh memori memiliki 2^30 word, jadi butuh 30 bit alamat. Tiap chip memiliki 64M = 2^26 word, jadi butuh 26 bit. Sisa 4 bit masuk ke decoder 4-to-16. Satu word berukuran 32 bit, jadi Datain/Dataout 32 bit (bukan 32 byte)."
+    }
+  ]
+}

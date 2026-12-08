@@ -32,6 +32,8 @@ from backend.models.catatan import CatatanMatkul
 
 SOURCE_TYPES = ("PDF", "DOCX", "PPT", "ZIP", "TEKS")
 SOURCE_ACCESS = ("PRIVAT", "PUBLIK")
+# Asal source: diunggah pengguna, atau disalin dari materi SCELE (/materi).
+SOURCE_ORIGINS = ("upload", "scele")
 GYM_LEVELS = ("MUDAH", "MEDIUM", "SULIT", "CAMPURAN")
 
 
@@ -59,6 +61,9 @@ class SourceItem(Base):
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     type: Mapped[str] = mapped_column(String(8), nullable=False)
     access: Mapped[str] = mapped_column(String(8), nullable=False, default="PRIVAT")
+    origin: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="upload", server_default="upload"
+    )
     # Teks materi: hasil ekstrak otomatis dari berkas atau ditempel pengguna.
     # Dipakai halaman baca, Tanya AI, dan pembuat soal.
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")

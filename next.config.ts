@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // Sync SCELE (terutama Materi: banyak course + folder) bisa lebih dari
+    // 30 detik, batas default proxy rewrite /api/*.
+    proxyTimeout: 120_000,
   },
   cacheComponents: true,
   partialPrefetching: true,

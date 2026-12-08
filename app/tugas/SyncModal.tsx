@@ -28,6 +28,10 @@ export default function SyncModal({
   onRetryInfo,
   onClose,
   onSubmit,
+  modeCopy = MODE_COPY,
+  title = "SYNC SCELE",
+  submitLabel = "SYNC SCELE",
+  busyLabel = "MENYINKRONKAN...",
 }: {
   info: SyncInfo | null;
   infoLoading: boolean;
@@ -38,6 +42,11 @@ export default function SyncModal({
   onRetryInfo: () => void;
   onClose: () => void;
   onSubmit: (username: string, password: string) => void;
+  /** Penjelasan per mode; default untuk papan Tugas. */
+  modeCopy?: Record<SyncMode, string>;
+  title?: string;
+  submitLabel?: string;
+  busyLabel?: string;
 }) {
   const [username, setUsername] = useState(defaultUsername);
   const [password, setPassword] = useState("");
@@ -75,7 +84,7 @@ export default function SyncModal({
       >
         <div className="sp-modal-head">
           <h2 id="sync-modal-title" className="sp-modal-title">
-            SYNC SCELE
+            {title}
           </h2>
           <button
             type="button"
@@ -89,7 +98,7 @@ export default function SyncModal({
         </div>
 
         <p className="sp-card-sub" style={{ marginTop: 12 }}>
-          {info ? MODE_COPY[info.mode] : "Memeriksa mode sinkronisasi..."}
+          {info ? modeCopy[info.mode] : "Memeriksa mode sinkronisasi..."}
         </p>
 
         {infoError && (
@@ -168,7 +177,7 @@ export default function SyncModal({
               className="sp-btn sp-tangerine"
               disabled={disabled}
             >
-              {syncing ? "MENYINKRONKAN..." : "SYNC SCELE"}
+              {syncing ? busyLabel : submitLabel}
             </button>
           </div>
         </form>

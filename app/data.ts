@@ -49,24 +49,7 @@ export const FILE_COLOR: Record<FileType, string> = {
 
 export type Role = "DOSEN" | "ASDOS";
 
-export const MATERI: {
-  matkul: string;
-  items: { role: Role; text: string }[];
-}[] = [
-  "Kalkulus 1",
-  "Pengantar Sistem Digital",
-  "DDP 1",
-  "Matematika Diskrit 1",
-  "Aljabar Linear",
-  "Fisika Dasar",
-].map((matkul) => ({
-  matkul,
-  items: [
-    { role: "DOSEN", text: "Pertemuan 7 · Slide" },
-    { role: "DOSEN", text: "Pertemuan 7 · Rekaman" },
-    { role: "ASDOS", text: "Latihan soal asistensi" },
-  ],
-}));
+// Materi ditarik dari SCELE per akun (app/materi/MateriBrowser.tsx).
 
 /* ---------- Tugas ---------- */
 

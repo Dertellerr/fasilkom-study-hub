@@ -2722,3 +2722,112 @@ button.gs-opt:focus-visible,
     flex: 1 1 auto;
   }
 }
+
+/* =========================================================
+   Materi Dosen / Asdos (/materi): materi hasil sync SCELE.
+   ========================================================= */
+.sp-materi-grid {
+  --cols: 2;
+}
+
+.sp-materi-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.sp-materi-search {
+  width: min(320px, 100%);
+  padding: 8px 12px;
+  font-size: 16px;
+}
+
+.sp-materi-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sp-materi-section {
+  width: 100%;
+  border-top: 3px solid var(--ink);
+  padding-top: 8px;
+}
+
+.sp-materi-section > summary {
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sp-materi-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.sp-materi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-materi-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.sp-materi-item input[type="checkbox"],
+.sp-materi-toggle input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.sp-materi-item[data-done] .sp-materi-link {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.sp-materi-link {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sp-materi-folder,
+.sp-materi-type {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .sp-materi-grid {
+    --cols: 1;
+  }
+}
+
+.sp-materi-selbar {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  background: var(--apricot);
+}
+
+.sp-materi-src {
+  text-decoration: none;
+}

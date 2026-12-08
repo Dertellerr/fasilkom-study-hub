@@ -13,14 +13,15 @@ import ScheduleModal, {
   type ScheduleInitial,
 } from "./ScheduleModal";
 
-type Week = "-1" | "0" | "1";
-
 type ApiSchedule = {
   id: number;
   courseCode: string | null;
   courseName: string;
   className: string | null;
   dayOfWeek: number;
+  // Tanggal kejadian jadwal manual baru ("YYYY-MM-DD"); null = berulang
+  // setiap minggu (SLCM dan manual lama).
+  scheduledDate: string | null;
   startTime: string;
   endTime: string;
   room: string | null;
@@ -91,14 +92,48 @@ const fmtSync = new Intl.DateTimeFormat("id-ID", {
   minute: "2-digit",
 });
 
-// Senin sampai Jumat dari minggu ke-`offset` relatif terhadap hari ini.
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+function mondayOfWeek(date: Date): Date {
+  const monday = new Date(date);
+  monday.setHours(0, 0, 0, 0);
+  const day = (date.getDay() + 6) % 7; // Senin = 0
+  monday.setDate(date.getDate() - day);
+  return monday;
+}
+
+// Senin dari minggu ke-`offset` relatif terhadap hari ini.
+function weekStart(today: Date, offset: number): Date {
+  return addDays(mondayOfWeek(today), offset * 7);
+}
+
+// Senin sampai Minggu dari minggu ke-`offset` relatif terhadap hari ini.
 function weekRange(today: Date, offset: number) {
-  const monday = new Date(today);
-  const day = (today.getDay() + 6) % 7; // Senin = 0
-  monday.setDate(today.getDate() - day + offset * 7);
-  const friday = new Date(monday);
-  friday.setDate(monday.getDate() + 4);
-  return `${fmtDate.format(monday)} – ${fmtDate.format(friday)}`;
+  const monday = weekStart(today, offset);
+  const sunday = addDays(monday, 6);
+  return `${fmtDate.format(monday)} – ${fmtDate.format(sunday)}`;
+}
+
+function weekLabel(offset: number): string {
+  if (offset === 0) return "MINGGU INI";
+  if (offset === 1) return "MINGGU DEPAN";
+  if (offset === -1) return "MINGGU LALU";
+  return offset > 1 ? `${offset} MINGGU LAGI` : `${Math.abs(offset)} MINGGU LALU`;
+}
+
+// Format tanggal lokal "YYYY-MM-DD" (tanpa geser hari karena UTC).
+function formatLocalDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Tanggal kejadian jadwal manual pada minggu yang sedang dilihat.
+function scheduledDateForWeek(dayOfWeek: number, today: Date, offset: number): string {
+  return formatLocalDate(addDays(weekStart(today, offset), dayOfWeek - 1));
 }
 
 function displayTime(value: string): string {
@@ -164,7 +199,7 @@ function buildSyncNotice(data: SyncResponse): SyncNotice {
 
 export default function KalenderWeek() {
   const { user, loading } = useAuth();
-  const [week, setWeek] = useState<Week>("0");
+  const [weekOffset, setWeekOffset] = useState(0);
   const [state, setState] = useState<FetchState>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -243,9 +278,22 @@ export default function KalenderWeek() {
   const error = current?.error ?? false;
   const pending = loading || (user !== null && current === null);
 
+  // Jadwal SLCM (dan manual lama) berulang di semua minggu; jadwal manual
+  // baru hanya tampil pada minggu dari scheduledDate-nya.
+  const viewedMonday = today ? weekStart(today, weekOffset) : null;
+  const visibleSchedules = viewedMonday
+    ? schedules.filter((item) => {
+        if (!item.scheduledDate) return true;
+        return (
+          item.scheduledDate >= formatLocalDate(viewedMonday) &&
+          item.scheduledDate <= formatLocalDate(addDays(viewedMonday, 6))
+        );
+      })
+    : schedules;
+
   const visibleDays = DAYS.filter(
     (day) =>
-      day.day <= 5 || schedules.some((item) => item.dayOfWeek === day.day),
+      day.day <= 5 || visibleSchedules.some((item) => item.dayOfWeek === day.day),
   );
 
   function applySchedule(schedule: ApiSchedule) {
@@ -283,6 +331,7 @@ export default function KalenderWeek() {
       courseCode: schedule.courseCode ?? "",
       className: schedule.className ?? "",
       dayOfWeek: schedule.dayOfWeek,
+      scheduledDate: schedule.scheduledDate,
       startTime: schedule.startTime,
       endTime: schedule.endTime,
       room: schedule.room ?? "",
@@ -301,13 +350,24 @@ export default function KalenderWeek() {
     setModalError(null);
 
     try {
+      // Jadwal manual baru terikat pada minggu yang sedang dibuka.
+      const body = id
+        ? draft
+        : {
+            ...draft,
+            scheduledDate: scheduledDateForWeek(
+              draft.dayOfWeek,
+              today ?? new Date(),
+              weekOffset,
+            ),
+          };
       const response = await fetch(
         id ? apiUrl(`/jadwal/${id}`) : apiUrl("/jadwal"),
         {
           method: id ? "PATCH" : "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(draft),
+          body: JSON.stringify(body),
         },
       );
 
@@ -456,6 +516,14 @@ export default function KalenderWeek() {
       )}
 
       <div className="sp-row sp-row-tight">
+        <button
+          type="button"
+          className="sp-btn sp-btn-lg sp-white"
+          onClick={() => setWeekOffset((offset) => offset - 1)}
+          aria-label="Minggu sebelumnya"
+        >
+          {"<"}
+        </button>
         <ChipTabs
           label="Pilih minggu"
           size={18}
@@ -464,13 +532,21 @@ export default function KalenderWeek() {
             { value: "0", label: "MINGGU INI" },
             { value: "1", label: "MINGGU DEPAN >" },
           ]}
-          value={week}
-          onChange={setWeek}
+          value={String(weekOffset)}
+          onChange={(value) => setWeekOffset(Number(value))}
           activeColor={COLOR.apricot}
         />
+        <button
+          type="button"
+          className="sp-btn sp-btn-lg sp-white"
+          onClick={() => setWeekOffset((offset) => offset + 1)}
+          aria-label="Minggu berikutnya"
+        >
+          {">"}
+        </button>
         {today && (
           <span className="sp-week" aria-live="polite">
-            {weekRange(today, Number(week))}
+            {weekLabel(weekOffset)} · {weekRange(today, weekOffset)}
           </span>
         )}
       </div>
@@ -580,9 +656,18 @@ export default function KalenderWeek() {
         </p>
       )}
 
+      {!error && current && schedules.length > 0 && visibleSchedules.length === 0 && (
+        <p className="sp-empty">
+          Tidak ada jadwal pada minggu ini. Geser ke minggu lain atau tambahkan
+          jadwal manual pada minggu ini.
+        </p>
+      )}
+
       <div className="sp-grid sp-cols5">
         {visibleDays.map((day) => {
-          const list = schedules.filter((item) => item.dayOfWeek === day.day);
+          const list = visibleSchedules.filter(
+            (item) => item.dayOfWeek === day.day,
+          );
 
           return (
             <section key={day.day} className="sp-col">
@@ -675,6 +760,11 @@ export default function KalenderWeek() {
           initial={editing}
           saving={saving}
           error={modalError}
+          weekNote={
+            editing
+              ? undefined
+              : `Jadwal manual baru hanya tampil pada ${weekLabel(weekOffset).toLowerCase()}${today ? ` (${weekRange(today, weekOffset)})` : ""}. Jadwal SLCM dan manual lama tetap tampil di semua minggu.`
+          }
           onClose={() => {
             if (!saving) {
               setModalOpen(false);

@@ -17,6 +17,7 @@ from backend.routers import (
     health_router,
     source_router,
     jadwal_router,
+    materi_router,
     tasks_router,
 )
 
@@ -76,6 +77,7 @@ app.include_router(gym_router, prefix="/api/gym", tags=["gym"])
 app.include_router(catatan_router, prefix="/api/catatan", tags=["catatan"])
 app.include_router(source_router, prefix="/api/sources", tags=["sources"])
 app.include_router(jadwal_router, prefix="/api/jadwal", tags=["jadwal"])
+app.include_router(materi_router, prefix="/api/materi", tags=["materi"])
 if tasks_router is not None:
     app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(health_router, prefix="/api", tags=["health"])
@@ -86,7 +88,7 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
 
     if request.url.path.startswith(
-        ("/api/auth", "/api/gym", "/api/catatan", "/api/sources", "/api/jadwal", "/api/tasks")
+        ("/api/auth", "/api/gym", "/api/catatan", "/api/sources", "/api/jadwal", "/api/materi", "/api/tasks")
     ):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"

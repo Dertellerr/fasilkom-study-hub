@@ -105,23 +105,65 @@ def ensure_schema_columns(engine: Engine) -> None:
     """Tambahkan kolom baru ke tabel lama yang sudah terlanjur dibuat.
 
     ``create_all`` hanya membuat tabel yang belum ada, jadi kolom yang
-    ditambahkan pada rilis berikutnya (mis. ``tasks.submission_status``)
-    harus dimigrasikan manual ke database lama.
+    ditambahkan pada rilis berikutnya (mis. ``tasks.submission_status``,
+    ``course_schedules.scheduled_date``) harus dimigrasikan manual ke
+    database lama.
     """
 
     inspector = inspect(engine)
-    if not inspector.has_table("tasks"):
-        return
+    additions: list[tuple[str, str]] = []
 
-    columns = {column["name"] for column in inspector.get_columns("tasks")}
-    if "submission_status" in columns:
+    if inspector.has_table("tasks"):
+        columns = {column["name"] for column in inspector.get_columns("tasks")}
+        if "submission_status" not in columns:
+            additions.append(
+                (
+                    "ALTER TABLE tasks ADD COLUMN submission_status VARCHAR(32)",
+                    "tasks.submission_status",
+                )
+            )
+
+    if inspector.has_table("course_schedules"):
+        columns = {
+            column["name"] for column in inspector.get_columns("course_schedules")
+        }
+        if "scheduled_date" not in columns:
+            additions.append(
+                (
+                    "ALTER TABLE course_schedules ADD COLUMN scheduled_date DATE",
+                    "course_schedules.scheduled_date",
+                )
+            )
+
+    if inspector.has_table("source_items"):
+        columns = {column["name"] for column in inspector.get_columns("source_items")}
+        if "origin" not in columns:
+            additions.append(
+                (
+                    "ALTER TABLE source_items ADD COLUMN origin VARCHAR(8) "
+                    "NOT NULL DEFAULT 'upload'",
+                    "source_items.origin",
+                )
+            )
+
+    if inspector.has_table("materi_items"):
+        columns = {column["name"] for column in inspector.get_columns("materi_items")}
+        if "source_id" not in columns:
+            additions.append(
+                (
+                    "ALTER TABLE materi_items ADD COLUMN source_id INTEGER",
+                    "materi_items.source_id",
+                )
+            )
+
+    if not additions:
         return
 
     with engine.begin() as connection:
-        connection.execute(
-            text("ALTER TABLE tasks ADD COLUMN submission_status VARCHAR(32)")
-        )
-    logger.info("Kolom tasks.submission_status ditambahkan ke skema lama.")
+        for statement, _label in additions:
+            connection.execute(text(statement))
+    for _statement, label in additions:
+        logger.info("Kolom %s ditambahkan ke skema lama.", label)
 
 
 def init_db() -> None:

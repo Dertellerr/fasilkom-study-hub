@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { loginHref } from "../auth";
 import { useAuth } from "../components/AuthProvider";
-import { ChipSelect } from "../components/Controls";
+import { ChipSelect, ChipTabs } from "../components/Controls";
 import { COLOR, FILE_COLOR } from "../data";
 import { listMatkul, type Matkul } from "../lib/catatan";
 import {
@@ -38,6 +38,7 @@ export default function SourceBrowser() {
   const [matkul, setMatkul] = useState("all");
   const [type, setType] = useState<SourceType | "all">("all");
   const [access, setAccess] = useState<SourceAccess | "all">("all");
+  const [origin, setOrigin] = useState<"all" | "upload" | "scele">("all");
   const [uploading, setUploading] = useState(false);
 
   // Source dan daftar matkul (sama dengan Catatan) milik akun yang login.
@@ -86,7 +87,8 @@ export default function SourceBrowser() {
     (s) =>
       (matkul === "all" || String(s.matkul.id) === matkul) &&
       (type === "all" || s.type === type) &&
-      (access === "all" || s.access === access),
+      (access === "all" || s.access === access) &&
+      (origin === "all" || s.origin === origin),
   );
 
   function upsertMatkul(m: Matkul) {
@@ -113,6 +115,19 @@ export default function SourceBrowser() {
         </button>
       </div>
 
+      <ChipTabs
+        label="Asal source"
+        size={18}
+        options={[
+          { value: "all", label: "SEMUA" },
+          { value: "upload", label: "UPLOAD SAYA" },
+          { value: "scele", label: "DARI SCELE" },
+        ]}
+        value={origin}
+        onChange={setOrigin}
+        activeColor={COLOR.apricot}
+      />
+
       <div className="sp-row sp-row-tight">
         <ChipSelect label="Mata kuliah" options={matkulOptions} value={matkul} onChange={setMatkul} />
         <ChipSelect label="Tipe file" options={TYPE_OPTIONS} value={type} onChange={setType} />
@@ -134,7 +149,9 @@ export default function SourceBrowser() {
         <p className="sp-empty">
           {sources.length === 0
             ? "Kamu belum punya source. Klik + UPLOAD SOURCE untuk mengunggah materi pertama."
-            : "Belum ada source yang cocok dengan filter ini."}
+            : origin === "scele" && !sources.some((s) => s.origin === "scele")
+              ? "Belum ada materi dari SCELE. Buka Materi Dosen / Asdos, pilih + SOURCE pada berkas, lalu SIMPAN KE SOURCE."
+              : "Belum ada source yang cocok dengan filter ini."}
         </p>
       ) : (
         <div className="sp-grid">
@@ -153,6 +170,11 @@ export default function SourceBrowser() {
               </p>
               <div className="sp-chips">
                 <span className="sp-chip sp-fs14">{s.access}</span>
+                {s.origin === "scele" && (
+                  <span className="sp-chip sp-fs14" style={{ background: COLOR.orange }}>
+                    SCELE
+                  </span>
+                )}
                 {s.gymSet && (
                   <span className="sp-chip sp-fs14" style={{ background: COLOR.peach }}>
                     {s.gymSet.questionCount} SOAL GYM

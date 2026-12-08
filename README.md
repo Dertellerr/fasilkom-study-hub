@@ -222,6 +222,61 @@ Semua endpoint memerlukan cookie sesi dan hanya menyentuh baris milik user yang
 sedang login. Halaman `/tugas` sengaja dapat dibuka tanpa login untuk menampilkan
 papan kosong; tombol tambah tugas akan mengarahkan ke `/login`.
 
+### Jadwal Kuliah
+
+Tabel `course_schedules` menyimpan jadwal per akun SSO. Baris SLCM bersifat
+pola mingguan berulang (`scheduled_date` NULL) sehingga tampil pada minggu
+mana pun yang dibuka. Jadwal manual baru wajib membawa `scheduledDate`
+(tanggal kejadian sebenarnya, harus sesuai `dayOfWeek`) dan hanya tampil pada
+minggu tanggal tersebut — misalnya jadwal quiz yang dibuat dari tab Minggu Ini
+tidak akan muncul di Minggu Lalu atau Minggu Depan. Jadwal manual lama yang
+`scheduled_date`-nya NULL tetap diperlakukan sebagai jadwal berulang. Navigasi
+minggu di `/kalender` dapat digeser bebas (`<` / `>`), bukan hanya tiga tab di
+sekitar minggu berjalan.
+
+Endpoint:
+
+- `GET /api/jadwal` — daftar jadwal milik user (termasuk `scheduledDate`; kosongkan/null untuk yang berulang).
+- `POST /api/jadwal` — buat jadwal manual spesifik satu minggu (`scheduledDate` dikirim UI dari minggu yang dibuka; bila tidak dikirim, server memakai minggu berjalan).
+- `PATCH /api/jadwal/{id}` — ubah jadwal; mengganti hari pada jadwal spesifik hanya menggeser tanggal dalam minggu yang sama.
+- `DELETE /api/jadwal/{id}` — hapus jadwal milik user.
+- `POST /api/jadwal/sync-slcm` — tarik jadwal berulang dari SLCM UI (baris manual tidak disentuh).
+
+### Materi Dosen / Asdos
+
+Tabel `materi_items` mencerminkan materi SCELE per akun SSO. Tombol **SYNC
+SCELE** di `/materi` login ke SCELE (password dipakai sekali, tidak disimpan),
+mengambil course yang sedang berjalan lewat AJAX Moodle
+`core_course_get_enrolled_courses_by_timeline_classification` (cadangan:
+tautan course di dashboard), lalu membaca halaman `course/view.php` tiap
+course. Aktivitas File, URL, Folder (dijabarkan per berkas), Page, dan Book
+disimpan beserta section-nya; forum, kuis, assignment, dan label dilewati.
+
+- `role` (`DOSEN`/`ASDOS`) dan `kind` (`SLIDE`, `DOKUMEN`, `REKAMAN`,
+  `LATIHAN`, `LINK`, `HALAMAN`) ditebak dari nama section, judul, dan tipe
+  berkas.
+- Sync ulang memperbarui materi tanpa mereset penanda `done`, dan menghapus
+  materi yang sudah hilang dari course yang berhasil dibaca. Course yang gagal
+  dibaca dilaporkan dan materinya dibiarkan.
+- Tautan mengarah ke SCELE, jadi pengguna perlu login SCELE di browser untuk
+  membukanya. Berkas tidak diunduh ke server STucil.
+- Sync bisa lebih dari 30 detik, jadi `experimental.proxyTimeout` di
+  `next.config.ts` dinaikkan ke 120 detik.
+
+Endpoint:
+
+- `GET /api/materi?matkul=...` — daftar materi milik user.
+- `GET /api/materi/sync-scele` — mode sync (live/mock/fallback).
+- `POST /api/materi/sync-scele` — tarik seluruh materi dari SCELE.
+- `PATCH /api/materi/{id}` — `{ "done": true }` menandai sudah dipelajari.
+- `POST /api/materi/import` — `{ "ids": [..], "password": "..." }` (maks. 10)
+  mengunduh materi terpilih dari SCELE lalu menyimpannya sebagai source
+  `origin="scele"` di Source Terdahulu (tab **DARI SCELE**). Hanya berkas
+  PDF/DOCX/PPT/ZIP/TEKS (maks. 25 MB) dan halaman (disimpan sebagai TEKS).
+  Matkul dicocokkan ke matkul Catatan/Source (nama atau alias, mis.
+  "Pengantar Sistem Digital" → PSD); bila tidak ada, matkul baru dibuat.
+  Hanya berkas yang dipilih yang diunduh, jadi penyimpanan tidak membengkak.
+
 ## Environment Variables
 
 ### Frontend (Vercel)

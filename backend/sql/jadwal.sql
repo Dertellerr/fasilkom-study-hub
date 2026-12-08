@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS course_schedules (
     class_name      VARCHAR(60),
     -- 1 = Senin ... 7 = Minggu (sama dengan day_code SLCM).
     day_of_week     INTEGER NOT NULL,
+    -- Hanya terisi untuk jadwal manual baru (sekali tampil pada tanggal
+    -- itu). NULL = berulang setiap minggu (SLCM dan manual lama).
+    scheduled_date  DATE,
     start_time      VARCHAR(5) NOT NULL,          -- 'HH:MM' 24 jam
     end_time        VARCHAR(5) NOT NULL,          -- 'HH:MM' 24 jam
     room            VARCHAR(120),
@@ -43,6 +46,8 @@ CREATE INDEX IF NOT EXISTS ix_schedules_username_day
     ON course_schedules (username, day_of_week, start_time);
 CREATE INDEX IF NOT EXISTS ix_schedules_username_term
     ON course_schedules (username, term);
+CREATE INDEX IF NOT EXISTS ix_schedules_username_date
+    ON course_schedules (username, scheduled_date);
 
 -- Waktu sinkronisasi SLCM terakhir per akun. Disimpan terpisah agar UI tetap
 -- bisa menampilkan status sync meskipun hasil SLCM sedang kosong.

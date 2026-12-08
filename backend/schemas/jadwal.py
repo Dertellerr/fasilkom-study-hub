@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -52,6 +52,13 @@ class ScheduleCreate(ApiModel):
     course_name: str = Field(min_length=1, max_length=200)
     class_name: str | None = Field(default=None, max_length=60)
     day_of_week: int = Field(ge=1, le=7)
+    # Tanggal kejadian sebenarnya (format YYYY-MM-DD). Hari pada tanggal ini
+    # harus sama dengan day_of_week. Jadwal manual baru selalu spesifik
+    # satu minggu; tidak ada jadwal manual berulang dari API ini.
+    # UI mengirim tanggal dari minggu yang sedang dibuka; bila field ini
+    # tidak dikirim (mis. bundle frontend lama), service memakai minggu
+    # berjalan agar request tidak gagal hanya karena tanggalnya absen.
+    scheduled_date: date | None = None
     start_time: str
     end_time: str
     room: str | None = Field(default=None, max_length=120)
@@ -81,6 +88,11 @@ class ScheduleCreate(ApiModel):
     def validate_range(self) -> "ScheduleCreate":
         if self.end_time <= self.start_time:
             raise ValueError("Jam selesai harus setelah jam mulai.")
+        if (
+            self.scheduled_date is not None
+            and self.scheduled_date.isoweekday() != self.day_of_week
+        ):
+            raise ValueError("Tanggal jadwal tidak sesuai dengan hari yang dipilih.")
         return self
 
 
@@ -153,6 +165,8 @@ class ScheduleOut(ApiModel):
     course_name: str
     class_name: str | None = None
     day_of_week: int
+    # NULL untuk jadwal berulang (SLCM dan manual lama).
+    scheduled_date: date | None = None
     start_time: str
     end_time: str
     room: str | None = None
@@ -178,6 +192,7 @@ class ScheduleOut(ApiModel):
             course_name=str(getattr(item, "course_name")),
             class_name=getattr(item, "class_name", None),
             day_of_week=int(getattr(item, "day_of_week")),
+            scheduled_date=getattr(item, "scheduled_date", None),
             start_time=str(getattr(item, "start_time")),
             end_time=str(getattr(item, "end_time")),
             room=getattr(item, "room", None),
