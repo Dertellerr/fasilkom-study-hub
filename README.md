@@ -51,8 +51,8 @@ membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
 
 **Backend+frontend selalu nyala di Windows (opsional).** Pasang Scheduled
 Task sekali saja agar keduanya otomatis jalan tiap login Windows, sembunyi
-di background, restart sendiri bila crash, dan dipicu ulang tiap 5 menit
-sebagai jaring pengaman:
+di background (tanpa jendela terminal), restart sendiri bila crash, dan
+dipicu ulang tiap 1 menit sebagai jaring pengaman:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
@@ -73,6 +73,31 @@ npm run dev
 ```
 
 Buka <http://localhost:3000/login>.
+
+### Setup di mesin baru (clone / setelah `git pull`)
+
+File berikut **tidak ikut Git** dan harus disiapkan sekali di tiap mesin:
+`backend/.venv/`, `backend/.env`, `.env.local`, `node_modules/`, dan
+`data/stucil.db` (otomatis bila backend pertama kali jalan). Setelah clone
+atau pull besar, jalankan dari root repo:
+
+```powershell
+python -m venv backend/.venv
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+if (-not (Test-Path backend/.env)) { Copy-Item backend\.env.example backend\.env }
+npm install
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+Di luar Windows, jalankan dua terminal manual seperti langkah 1–2 di atas.
+Buka aplikasi lewat `http://localhost:3000` **persis** (bukan `127.0.0.1`):
+URL callback CAS terdaftar untuk host `localhost`, jadi login lewat
+`127.0.0.1:3000` akan tampak gagal. Bila jendela SSO error / login gagal:
+cek dulu `http://localhost:8000/api/health` — bila tidak menjawab, backend
+belum jalan atau dependensinya belum terpasang (ulangi `pip install` di
+atas, lalu cek `backend/logs/backend-service.log`). Seusai pull, bila
+frontend berperilaku aneh, hapus folder `.next` lalu `npm run dev` lagi.
 
 ### Mode CAS (default)
 

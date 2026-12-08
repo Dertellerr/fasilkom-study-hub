@@ -69,7 +69,7 @@ export default function Home() {
         <h1 className="bp-logo">BELAJAR.PANDA</h1>
         <div className="bp-spacer" />
         <LockedLink href="/kalender" className="bp-small">
-          KALENDER
+          JADWAL KULIAH
         </LockedLink>
         <AuthStatus variant="home" />
       </header>

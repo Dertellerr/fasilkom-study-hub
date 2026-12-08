@@ -7,6 +7,7 @@ from .catatan import (
 )
 from .gym import GymAttempt
 from .source import SourceGymSet, SourceItem
+from .jadwal import ScheduleItem, ScheduleSyncState
 from .task import Task
 from .user import UserProfile
 
@@ -19,5 +20,8 @@ __all__ = [
     "GymAttempt",
     "SourceGymSet",
     "SourceItem",
-    "Task", "UserProfile",
+    "ScheduleItem",
+    "ScheduleSyncState",
+    "Task",
+    "UserProfile",
 ]
