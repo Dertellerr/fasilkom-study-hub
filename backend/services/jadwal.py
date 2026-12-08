@@ -9,7 +9,7 @@ yang sama, bukan menggandakannya.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterable
 
 from sqlalchemy import select
@@ -81,13 +81,24 @@ def create_schedule(
     session: Session,
     username: str,
     payload: ScheduleCreate,
+    *,
+    today: date | None = None,
 ) -> ScheduleOut:
+    scheduled_date = payload.scheduled_date
+    if scheduled_date is None:
+        # Klien lama tidak mengirim tanggal kejadian; pakai minggu berjalan
+        # (sesuai gym_timezone dari router) alih-alih menolak request.
+        reference = today or date.today()
+        monday = reference - timedelta(days=reference.isoweekday() - 1)
+        scheduled_date = monday + timedelta(days=payload.day_of_week - 1)
+
     item = ScheduleItem(
         username=username,
         course_code=payload.course_code,
         course_name=payload.course_name,
         class_name=payload.class_name,
         day_of_week=payload.day_of_week,
+        scheduled_date=scheduled_date,
         start_time=payload.start_time,
         end_time=payload.end_time,
         room=payload.room,
@@ -126,6 +137,15 @@ def update_schedule(
 
     for field, value in changes.items():
         setattr(item, field, value)
+
+    # Jadwal manual spesifik tetap berada pada minggu yang sama bila
+    # harinya diubah: geser tanggalnya di dalam minggu tersebut.
+    # Baris berulang (scheduled_date NULL) tidak berubah.
+    if item.scheduled_date is not None and "day_of_week" in changes:
+        monday = item.scheduled_date - timedelta(
+            days=item.scheduled_date.isoweekday() - 1
+        )
+        item.scheduled_date = monday + timedelta(days=int(item.day_of_week) - 1)
 
     session.commit()
     session.refresh(item)
@@ -204,6 +224,7 @@ def sync_slcm_schedules(
                 course_name=source.course_name,
                 class_name=source.class_name,
                 day_of_week=source.day_of_week,
+                scheduled_date=None,
                 start_time=source.start_time,
                 end_time=source.end_time,
                 room=source.room,
@@ -222,6 +243,7 @@ def sync_slcm_schedules(
         item.course_name = source.course_name
         item.class_name = source.class_name
         item.day_of_week = source.day_of_week
+        item.scheduled_date = None
         item.start_time = source.start_time
         item.end_time = source.end_time
         item.room = source.room

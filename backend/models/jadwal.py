@@ -11,14 +11,20 @@ atau diubah oleh akun lain.
 
 ``external_id`` (unik per akun dan source) membuat sinkronisasi ulang
 idempoten: jadwal SLCM yang sama diperbarui, bukan digandakan.
+
+``scheduled_date`` hanya terisi untuk jadwal manual baru: tanggal kejadian
+yang sebenarnya, sehingga jadwal itu tampil sekali pada minggu tanggal
+tersebut. Nilai NULL berarti pola mingguan berulang — dipakai SLCM dan
+jadwal manual lama yang dibuat sebelum kolom ini ada.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Index,
     Integer,
@@ -56,6 +62,7 @@ class ScheduleItem(Base):
             name="ck_schedules_day_of_week",
         ),
         Index("ix_schedules_username_day", "username", "day_of_week", "start_time"),
+        Index("ix_schedules_username_date", "username", "scheduled_date"),
         Index("ix_schedules_username_term", "username", "term"),
         # Satu kelas SLCM hanya boleh punya satu baris per akun. Baris manual
         # memiliki external_id NULL sehingga tidak terpengaruh.
@@ -76,6 +83,9 @@ class ScheduleItem(Base):
 
     # 1 = Senin ... 7 = Minggu, sama dengan day_code SLCM.
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Tanggal kejadian untuk jadwal manual baru (sekali tampil). NULL =
+    # berulang setiap minggu (SLCM dan manual lama).
+    scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Disimpan "HH:MM" 24 jam agar mudah diurutkan dan tidak tergantung zona
     # waktu perangkat.
     start_time: Mapped[str] = mapped_column(String(5), nullable=False)

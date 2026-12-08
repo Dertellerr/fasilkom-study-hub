@@ -60,6 +60,22 @@ foreach ($service in $services) {
         -Argument "//B //Nologo `"$hiddenLauncher`" `"$($service.Script)`"" `
         -WorkingDirectory $repoRoot
 
+    # Task yang sudah jalan tidak bisa start kedua (MultipleInstances
+    # IgnoreNew), jadi hentikan dulu agar proses lama (kode sebelum
+    # git pull, mis. belum ada /api/sources) benar-benar diganti.
+    # Tanpa ini, menjalankan ulang script ini setelah pull tidak
+    # me-restart backend yang sedang berjalan.
+    Stop-ScheduledTask -TaskName $service.TaskName -ErrorAction SilentlyContinue
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline -and (Get-NetTCPConnection -LocalPort $service.Port -State Listen -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Milliseconds 500
+    }
+    $listener = Get-NetTCPConnection -LocalPort $service.Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($listener) {
+        Stop-Process -Id $listener.OwningProcess -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+    }
+
     Register-ScheduledTask `
         -TaskName $service.TaskName `
         -Action $action `
