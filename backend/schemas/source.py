@@ -203,3 +203,38 @@ class GymSetOut(GymSetSummary):
             for q in json.loads(str(getattr(gym_set, "questions_json")))
         ]
         return cls(**base.model_dump(), questions=questions)
+
+
+# ---------- Sesi Chat Panda ----------
+
+MAX_CHAT_NOTES = 40_000
+MAX_CHAT_MESSAGES = 100
+
+
+class ChatMessage(ApiModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=8000)
+
+
+class SourceChatSave(ApiModel):
+    """``notes`` diisi saat AI selesai membaca (wajib untuk sesi baru);
+    tanpa ``notes`` hanya riwayat chat yang diperbarui."""
+
+    notes: str | None = Field(default=None, min_length=1, max_length=MAX_CHAT_NOTES)
+    messages: list[ChatMessage] = Field(default_factory=list, max_length=MAX_CHAT_MESSAGES)
+
+
+class SourceChatOut(ApiModel):
+    notes: str
+    messages: list[ChatMessage]
+    read_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_model(cls, chat: object) -> "SourceChatOut":
+        return cls(
+            notes=str(getattr(chat, "notes")),
+            messages=[ChatMessage(**m) for m in json.loads(getattr(chat, "messages_json"))],
+            read_at=_aware(getattr(chat, "read_at")),
+            updated_at=_aware(getattr(chat, "updated_at")),
+        )

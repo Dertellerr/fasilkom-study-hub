@@ -15,9 +15,14 @@ import {
   formatDate,
   formatSize,
   getSource,
+  getSourceChat,
+  isPdfSource,
+  loadSourcePdfUrl,
   readQuestionFile,
   saveGymSet,
+  saveSourceChat,
   updateSource,
+  type ChatMsg,
   type Source,
 } from "../../lib/sources";
 import { callAi } from "../../lib/store";
@@ -101,6 +106,10 @@ function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source
   const [draftTitle, setDraftTitle] = useState(source.title);
   const [draft, setDraft] = useState(source.content);
   const [saving, setSaving] = useState(false);
+  // Lampiran PDF ditampilkan sebagai file aslinya; TEKS = hasil ekstrak.
+  const pdf = isPdfSource(source);
+  const [view, setView] = useState<"pdf" | "teks">(pdf ? "pdf" : "teks");
+  const showPdf = pdf && view === "pdf";
 
   // Index blok = anchor daftar isi (outlineOf memakai pemisah yang sama).
   const blocks = source.content.split(/\n\s*\n/);
@@ -216,7 +225,15 @@ function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source
                           href={`#${s.id}`}
                           className="sr-toc-link"
                           aria-current={active === i ? "location" : undefined}
-                          onClick={() => setActive(i)}
+                          onClick={(e) => {
+                            setActive(i);
+                            // Daftar isi menunjuk ke teks: pindah dari PDF dulu.
+                            if (showPdf && !editing) {
+                              e.preventDefault();
+                              setView("teks");
+                              setTimeout(() => document.getElementById(s.id)?.scrollIntoView(), 0);
+                            }
+                          }}
                         >
                           {i + 1}. {s.title}
                         </a>
@@ -265,6 +282,29 @@ function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source
               {words > 0 && ` · ${minutes} menit baca`}
             </p>
             <hr className="sr-rule" />
+
+            {pdf && !editing && (
+              <div className="sr-views" role="group" aria-label="Tampilan materi">
+                <button
+                  type="button"
+                  className={`sp-btn sp-btn-sm ${view === "pdf" ? "sp-hot" : "sp-white"}`}
+                  aria-pressed={view === "pdf"}
+                  onClick={() => setView("pdf")}
+                >
+                  PDF ASLI
+                </button>
+                <button
+                  type="button"
+                  className={`sp-btn sp-btn-sm ${view === "teks" ? "sp-hot" : "sp-white"}`}
+                  aria-pressed={view === "teks"}
+                  onClick={() => setView("teks")}
+                >
+                  TEKS
+                </button>
+              </div>
+            )}
+            {/* Tetap terpasang saat pindah ke TEKS supaya PDF tidak diunduh ulang. */}
+            {pdf && <PdfViewer source={source} hidden={!showPdf || editing} />}
 
             {editing ? (
               <div className="sr-edit">
@@ -316,7 +356,7 @@ function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source
                   </button>
                 </div>
               </div>
-            ) : hasText ? (
+            ) : showPdf ? null : hasText ? (
               <section className="sr-section">
                 {blocks.map((p, i) =>
                   p.trim() ? (
@@ -409,22 +449,191 @@ function ReaderView({ source, onChange }: { source: Source; onChange: (s: Source
   );
 }
 
-/* ---------- Panel Tanya AI ---------- */
+/* ---------- PDF asli di tengah ---------- */
 
-type Msg = { role: "user" | "assistant"; content: string; error?: boolean };
+type PdfState = { key: string; url: string; error: string };
+
+function PdfViewer({ source, hidden }: { source: Source; hidden: boolean }) {
+  const [state, setState] = useState<PdfState | null>(null);
+  // Berkas diganti = updatedAt berubah = muat ulang.
+  const key = `${source.id}@${source.updatedAt}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    let url = "";
+    loadSourcePdfUrl(source.id)
+      .then((u) => {
+        if (cancelled) {
+          URL.revokeObjectURL(u);
+          return;
+        }
+        url = u;
+        setState({ key, url: u, error: "" });
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setState({ key, url: "", error: e.message });
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [key, source.id]);
+
+  const current = state?.key === key ? state : null;
+  const name = source.file?.name ?? "materi.pdf";
+
+  return (
+    <div className="sr-pdf" hidden={hidden}>
+      {current?.url ? (
+        <>
+          <iframe className="sr-pdf-frame" src={`${current.url}#view=FitH`} title={`PDF asli: ${name}`} />
+          <a className="sr-pdf-open" href={current.url} target="_blank" rel="noopener noreferrer">
+            BUKA PDF DI TAB BARU
+          </a>
+        </>
+      ) : (
+        <p className={current?.error ? "sp-error" : "sr-muted"} role="status">
+          {current?.error || "Membuka file PDF..."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Panel Chat Panda ---------- */
+
+type Msg = ChatMsg & { error?: boolean };
+
+type ChatState =
+  | { status: "loading" }
+  | { status: "error"; error: string }
+  | { status: "none" }
+  | { status: "ready"; notes: string; readAt: string; messages: Msg[] };
 
 function AiChat({ source, section }: { source: Source; section?: string }) {
-  const [messages, setMessages] = useState<Msg[]>([]);
+  const [chat, setChat] = useState<ChatState>({ status: "loading" });
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const pdf = isPdfSource(source);
+  const canRead = pdf || source.content.trim().length > 0;
+
+  // Sesi yang sudah tersimpan: kembali ke halaman tidak perlu membaca ulang.
+  useEffect(() => {
+    let cancelled = false;
+    getSourceChat(source.id)
+      .then((saved) => {
+        if (cancelled) return;
+        setChat(
+          saved
+            ? { status: "ready", notes: saved.notes, readAt: saved.readAt, messages: saved.messages }
+            : { status: "none" },
+        );
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setChat({ status: "error", error: e.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [source.id, attempt]);
+
+  const messages = chat.status === "ready" ? chat.messages : [];
 
   // Gulir ke pesan terbaru.
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, pending]);
+  }, [chat, pending, reading]);
 
+  const stale =
+    chat.status === "ready" && new Date(source.updatedAt).getTime() > new Date(chat.readAt).getTime();
+
+  async function startReading() {
+    if (reading) return;
+    setReading(true);
+    setReadError("");
+    setSaveError("");
+    try {
+      const { notes, greeting } = await callAi<{ notes: string; greeting: string }>("baca", {
+        sourceId: source.id,
+      });
+      const first: Msg[] = [{ role: "assistant", content: greeting }];
+      const saved = await saveSourceChat(source.id, { notes, messages: first });
+      setChat({ status: "ready", notes: saved.notes, readAt: saved.readAt, messages: saved.messages });
+    } catch (e) {
+      setReadError((e as Error).message);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function rereadSource() {
+    if (
+      !window.confirm(
+        "Panda akan membaca ulang materi ini dan riwayat chat-nya dihapus. Lanjutkan?",
+      )
+    )
+      return;
+    void startReading();
+  }
+
+  async function send(question: string) {
+    const q = question.trim();
+    if (!q || pending || chat.status !== "ready") return;
+    const { notes } = chat;
+    const history: ChatMsg[] = [
+      ...chat.messages.filter((m) => !m.error).map(({ role, content }) => ({ role, content })),
+      { role: "user", content: q },
+    ];
+    setChat({ ...chat, messages: [...chat.messages, { role: "user", content: q }] });
+    setText("");
+    setPending(true);
+    setSaveError("");
+    let reply: string;
+    try {
+      reply = (
+        await callAi<{ reply: string }>("chat", {
+          source: {
+            title: source.title,
+            matkul: source.matkul.name,
+            outline: outlineOf(source.content).map((s) => s.title),
+            content: source.content,
+          },
+          notes,
+          messages: history,
+        })
+      ).reply;
+    } catch (e) {
+      setChat((c) =>
+        c.status === "ready"
+          ? { ...c, messages: [...c.messages, { role: "assistant", content: (e as Error).message, error: true }] }
+          : c,
+      );
+      setPending(false);
+      return;
+    }
+    setChat((c) =>
+      c.status === "ready" ? { ...c, messages: [...c.messages, { role: "assistant", content: reply }] } : c,
+    );
+    setPending(false);
+    try {
+      await saveSourceChat(source.id, { messages: [...history, { role: "assistant", content: reply }] });
+    } catch (e) {
+      setSaveError(`Chat belum tersimpan: ${(e as Error).message}`);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void send(text);
+  }
+
+  const ready = chat.status === "ready";
   const suggestions = [
     ["RANGKUM MATERI", "Rangkum materi ini dalam poin-poin singkat."],
     [
@@ -436,67 +645,93 @@ function AiChat({ source, section }: { source: Source; section?: string }) {
     ["BUAT 5 SOAL", "Buatkan 5 soal latihan singkat dari materi ini beserta jawabannya."],
   ] as const;
 
-  async function send(question: string) {
-    const q = question.trim();
-    if (!q || pending) return;
-    const history = [...messages.filter((m) => !m.error), { role: "user" as const, content: q }];
-    setMessages([...messages, { role: "user", content: q }]);
-    setText("");
-    setPending(true);
-    try {
-      const { reply } = await callAi<{ reply: string }>("chat", {
-        source: {
-          title: source.title,
-          matkul: source.matkul.name,
-          outline: outlineOf(source.content).map((s) => s.title),
-          content: source.content,
-        },
-        messages: history.map(({ role, content }) => ({ role, content })),
-      });
-      setMessages((m) => [...m, { role: "assistant", content: reply }]);
-    } catch (e) {
-      setMessages((m) => [...m, { role: "assistant", content: (e as Error).message, error: true }]);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    void send(text);
-  }
-
   return (
     <aside className="gs-panel gs-panel-paper sr-chat" aria-labelledby="sr-chat">
       <div className="sr-chat-head">
         <Panda className="sr-chat-panda" follow={false} />
         <h2 id="sr-chat" className="gs-panel-title">
-          TANYA AI
+          CHAT PANDA
         </h2>
-        <span className="sp-chip sp-fs13 sp-white">CLAUDE</span>
+        <div className="sp-spacer" />
+        {ready && (
+          <button
+            type="button"
+            className="sp-chip sp-chip-btn sp-fs13 sp-white"
+            disabled={reading || pending}
+            onClick={rereadSource}
+            title="Panda membaca ulang materi; riwayat chat dihapus"
+          >
+            {reading ? "MEMBACA..." : "BACA ULANG"}
+          </button>
+        )}
       </div>
       <p className="sr-muted sr-small">
-        Tanya apa saja tentang source ini. Jawaban AI bisa keliru, cek lagi ke materinya ya.
+        {ready
+          ? "Panda sudah membaca materi ini. Jawaban AI bisa keliru, cek lagi ke materinya ya."
+          : "Panda perlu membaca materinya dulu sebelum bisa menjawab pertanyaanmu."}
       </p>
+      {stale && !reading && (
+        <p className="sr-chat-note" role="status">
+          Materi diubah setelah Panda membacanya. Tekan BACA ULANG supaya Panda tahu isi terbarunya.
+        </p>
+      )}
 
       <div className="sr-chat-list" ref={listRef} aria-live="polite">
-        {messages.length === 0 && (
-          <p className="sr-bubble sr-ai">
-            Halo! Aku bisa merangkum, menjelaskan ulang, atau membuat soal dari &ldquo;{source.title}
-            &rdquo;.
-          </p>
+        {chat.status === "loading" && <p className="sr-bubble sr-ai sr-typing">Membuka Chat Panda...</p>}
+        {chat.status === "error" && (
+          <div className="sr-chat-start">
+            <p className="sr-bubble sr-err">{chat.error}</p>
+            <button
+              type="button"
+              className="sp-btn sp-btn-sm sp-white"
+              onClick={() => {
+                setChat({ status: "loading" });
+                setAttempt((n) => n + 1);
+              }}
+            >
+              COBA LAGI
+            </button>
+          </div>
+        )}
+        {chat.status === "none" && !reading && (
+          <div className="sr-chat-start">
+            <p className="sr-bubble sr-ai">
+              {canRead
+                ? `Halo! Tekan MULAI CHAT PANDA supaya aku membaca ${pdf ? "file PDF asli" : "isi materi"} "${source.title}" dulu. Setelah itu tanya apa saja, aku jawab berdasarkan materinya.`
+                : "Materi ini belum punya isi yang bisa kubaca. Klik EDIT untuk menempel teks materinya dulu ya."}
+            </p>
+            <button
+              type="button"
+              className="sp-btn sp-hot sr-chat-start-btn"
+              disabled={!canRead}
+              onClick={() => void startReading()}
+            >
+              MULAI CHAT PANDA
+            </button>
+          </div>
         )}
         {messages.map((m, i) => (
           <p
             key={i}
             className={`sr-bubble ${m.role === "user" ? "sr-user" : m.error ? "sr-err" : "sr-ai"}`}
           >
-            <span className="sp-visually-hidden">{m.role === "user" ? "Kamu: " : "AI: "}</span>
+            <span className="sp-visually-hidden">{m.role === "user" ? "Kamu: " : "Panda: "}</span>
             {m.content}
           </p>
         ))}
-        {pending && <p className="sr-bubble sr-ai sr-typing">AI sedang mengetik...</p>}
+        {reading && (
+          <p className="sr-bubble sr-ai sr-typing">
+            Panda sedang membaca {pdf ? "file PDF" : "materi"}... (bisa sampai 1-2 menit)
+          </p>
+        )}
+        {readError && !reading && <p className="sr-bubble sr-err">{readError}</p>}
+        {pending && <p className="sr-bubble sr-ai sr-typing">Panda sedang mengetik...</p>}
       </div>
+      {saveError && (
+        <p className="sp-error sr-small" role="alert">
+          {saveError}
+        </p>
+      )}
 
       <div className="sp-chips">
         {suggestions.map(([label, prompt]) => (
@@ -504,7 +739,7 @@ function AiChat({ source, section }: { source: Source; section?: string }) {
             key={label}
             type="button"
             className="sp-chip sp-chip-btn sp-fs13 sp-white"
-            disabled={pending}
+            disabled={!ready || pending || reading}
             onClick={() => send(prompt)}
           >
             {label}
@@ -514,17 +749,22 @@ function AiChat({ source, section }: { source: Source; section?: string }) {
 
       <form className="sr-chat-form" onSubmit={onSubmit}>
         <label htmlFor="sr-q" className="sp-visually-hidden">
-          Pertanyaan untuk AI
+          Pertanyaan untuk Panda
         </label>
         <input
           id="sr-q"
           className="sp-input sr-chat-input"
-          placeholder="Tulis pertanyaan..."
+          placeholder={ready ? "Tulis pertanyaan..." : "Tekan MULAI CHAT PANDA dulu"}
           value={text}
           maxLength={2000}
+          disabled={!ready || reading}
           onChange={(e) => setText(e.target.value)}
         />
-        <button type="submit" className="sp-btn sp-btn-sm sp-hot" disabled={pending || !text.trim()}>
+        <button
+          type="submit"
+          className="sp-btn sp-btn-sm sp-hot"
+          disabled={!ready || pending || reading || !text.trim()}
+        >
           KIRIM
         </button>
       </form>

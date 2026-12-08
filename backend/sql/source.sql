@@ -1,4 +1,4 @@
--- Skema Source Terdahulu + set soal Gym dari source (PostgreSQL / Supabase).
+-- Skema Source Terdahulu + set soal Gym + sesi Chat Panda dari source (PostgreSQL / Supabase).
 --
 -- Sama dengan backend/models/source.py. Backend membuat tabel ini otomatis
 -- saat DATABASE_AUTO_CREATE=true. Jalankan SETELAH catatan.sql karena
@@ -53,8 +53,25 @@ CREATE TABLE IF NOT EXISTS source_gym_sets (
 CREATE INDEX IF NOT EXISTS ix_source_gym_sets_username
     ON source_gym_sets (username);
 
+-- Sesi Chat Panda per source: catatan baca AI (landasan jawaban) + riwayat
+-- chat JSON [{role, content}], supaya tidak perlu membaca ulang tiap kembali.
+CREATE TABLE IF NOT EXISTS source_chats (
+    id             SERIAL PRIMARY KEY,
+    username       VARCHAR(120) NOT NULL,
+    source_id      INTEGER      NOT NULL UNIQUE
+                   REFERENCES source_items (id) ON DELETE CASCADE,
+    notes          TEXT         NOT NULL,
+    messages_json  TEXT         NOT NULL DEFAULT '[]',
+    read_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_source_chats_username
+    ON source_chats (username);
+
 -- Tutup akses REST anon Supabase; backend terhubung sebagai pemilik tabel.
 ALTER TABLE source_items    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE source_gym_sets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE source_chats    ENABLE ROW LEVEL SECURITY;
 
 COMMIT;
