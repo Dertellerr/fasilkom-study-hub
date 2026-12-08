@@ -8,6 +8,8 @@ per request; password tidak disimpan di mana pun.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -203,10 +205,12 @@ def create_schedule_endpoint(
     payload: ScheduleCreate,
     user: UserProfile = Depends(get_current_user),
     session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
 ) -> ScheduleResult:
     """Simpan jadwal manual baru."""
 
-    schedule = create_schedule(session, user.username, payload)
+    today = datetime.now(ZoneInfo(settings.gym_timezone)).date()
+    schedule = create_schedule(session, user.username, payload, today=today)
     return ScheduleResult(schedule=schedule)
 
 

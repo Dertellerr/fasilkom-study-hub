@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -86,6 +87,8 @@ def _manual_payload(**overrides: object) -> dict[str, object]:
         "courseCode": "CSGE601050",
         "className": "A",
         "dayOfWeek": 4,
+        # 2026-09-10 adalah hari Kamis, sama dengan dayOfWeek di atas.
+        "scheduledDate": "2026-09-10",
         "startTime": "10.00",
         "endTime": "11.40",
         "room": "B.102",
@@ -355,6 +358,7 @@ def test_manual_schedule_crud(client: TestClient) -> None:
     schedule = created.json()["schedule"]
     assert schedule["courseName"] == "Aljabar Linear"
     assert schedule["source"] == "manual"
+    assert schedule["scheduledDate"] == "2026-09-10"
     assert schedule["startTime"] == "10:00"
     assert schedule["endTime"] == "11:40"
     assert schedule["externalId"] is None
@@ -401,6 +405,72 @@ def test_manual_schedule_validates_time_range(client: TestClient) -> None:
     assert invalid_patch.json()["detail"]["code"] == "schedule_invalid_time"
 
 
+def test_manual_schedule_scheduled_date_fallback_and_validation(
+    client: TestClient,
+) -> None:
+    _login(client)
+
+    # Klien lama tidak mengirim scheduledDate; server memakai Kamis pada
+    # minggu berjalan (bukan menolak request).
+    without_date = {
+        key: value
+        for key, value in _manual_payload().items()
+        if key != "scheduledDate"
+    }
+    created = client.post("/api/jadwal", json=without_date)
+    assert created.status_code == 201
+    today = datetime.now(ZoneInfo("Asia/Jakarta")).date()
+    monday = today - timedelta(days=today.isoweekday() - 1)
+    expected: date = monday + timedelta(days=3)  # Kamis (dayOfWeek 4)
+    assert created.json()["schedule"]["scheduledDate"] == expected.isoformat()
+
+    # 2026-09-07 adalah Senin, sedangkan dayOfWeek pada payload adalah Kamis.
+    mismatched = _manual_payload(scheduledDate="2026-09-07")
+    assert client.post("/api/jadwal", json=mismatched).status_code == 422
+
+
+def test_manual_schedule_day_change_shifts_date_within_same_week(
+    client: TestClient,
+) -> None:
+    _login(client)
+    schedule = client.post("/api/jadwal", json=_manual_payload()).json()[
+        "schedule"
+    ]
+    assert schedule["scheduledDate"] == "2026-09-10"
+
+    # Kamis -> Jumat pada minggu yang sama (bukan minggu berikutnya).
+    updated = client.patch(
+        f"/api/jadwal/{schedule['id']}", json={"dayOfWeek": 5}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["schedule"]["scheduledDate"] == "2026-09-11"
+
+
+def test_legacy_manual_without_scheduled_date_stays_recurring(
+    client: TestClient,
+) -> None:
+    _login(client)
+
+    # Baris manual lama dibuat sebelum scheduled_date ada.
+    with get_session_factory()() as session:
+        session.add(
+            ScheduleItem(
+                username="budi.santoso",
+                course_name="Jadwal Lama",
+                day_of_week=2,
+                scheduled_date=None,
+                start_time="08:00",
+                end_time="09:40",
+                source="manual",
+            )
+        )
+        session.commit()
+
+    listed = client.get("/api/jadwal").json()["schedules"]
+    assert len(listed) == 1
+    assert listed[0]["scheduledDate"] is None
+
+
 def test_schedule_is_scoped_per_sso_account(client: TestClient) -> None:
     _login(client, "budi.santoso")
     schedule = client.post("/api/jadwal", json=_manual_payload()).json()[
@@ -439,7 +509,9 @@ def test_sync_mock_is_idempotent(client: TestClient) -> None:
     assert first_body["term"] == "2026/2027-1"
     assert first_body["lastSyncedAt"]
     assert all(
-        item["source"] == "slcm" and item["externalId"]
+        item["source"] == "slcm"
+        and item["externalId"]
+        and item["scheduledDate"] is None
         for item in first_body["schedules"]
     )
 

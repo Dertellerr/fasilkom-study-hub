@@ -14,7 +14,22 @@ export type ScheduleDraft = {
   term: string;
 };
 
-export type ScheduleInitial = Partial<ScheduleDraft> & { id?: number };
+export type ScheduleInitial = Partial<ScheduleDraft> & {
+  id?: number;
+  scheduledDate?: string | null;
+};
+
+// Tanggal "YYYY-MM-DD" -> label id-ID tanpa geser zona waktu.
+function formatScheduledDate(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, day));
+}
 
 const DAY_OPTIONS = [
   { value: 1, label: "SENIN" },
@@ -30,12 +45,15 @@ export default function ScheduleModal({
   initial,
   saving,
   error,
+  weekNote,
   onClose,
   onSubmit,
 }: {
   initial?: ScheduleInitial | null;
   saving: boolean;
   error: string | null;
+  // Penjelasan minggu tujuan saat menambah jadwal manual baru.
+  weekNote?: string;
   onClose: () => void;
   onSubmit: (draft: ScheduleDraft) => void;
 }) {
@@ -230,6 +248,18 @@ export default function ScheduleModal({
               disabled={saving}
             />
           </label>
+
+          {!editing && weekNote && (
+            <p className="sp-card-sub" role="note">
+              {weekNote}
+            </p>
+          )}
+          {editing && initial?.scheduledDate && (
+            <p className="sp-card-sub" role="note">
+              Jadwal khusus pada {formatScheduledDate(initial.scheduledDate)}.
+              Mengubah hari memindahkan tanggal dalam minggu yang sama.
+            </p>
+          )}
 
           {error && (
             <p className="sp-modal-error" role="alert">

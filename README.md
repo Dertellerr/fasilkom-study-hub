@@ -222,6 +222,26 @@ Semua endpoint memerlukan cookie sesi dan hanya menyentuh baris milik user yang
 sedang login. Halaman `/tugas` sengaja dapat dibuka tanpa login untuk menampilkan
 papan kosong; tombol tambah tugas akan mengarahkan ke `/login`.
 
+### Jadwal Kuliah
+
+Tabel `course_schedules` menyimpan jadwal per akun SSO. Baris SLCM bersifat
+pola mingguan berulang (`scheduled_date` NULL) sehingga tampil pada minggu
+mana pun yang dibuka. Jadwal manual baru wajib membawa `scheduledDate`
+(tanggal kejadian sebenarnya, harus sesuai `dayOfWeek`) dan hanya tampil pada
+minggu tanggal tersebut — misalnya jadwal quiz yang dibuat dari tab Minggu Ini
+tidak akan muncul di Minggu Lalu atau Minggu Depan. Jadwal manual lama yang
+`scheduled_date`-nya NULL tetap diperlakukan sebagai jadwal berulang. Navigasi
+minggu di `/kalender` dapat digeser bebas (`<` / `>`), bukan hanya tiga tab di
+sekitar minggu berjalan.
+
+Endpoint:
+
+- `GET /api/jadwal` — daftar jadwal milik user (termasuk `scheduledDate`; kosongkan/null untuk yang berulang).
+- `POST /api/jadwal` — buat jadwal manual spesifik satu minggu (`scheduledDate` dikirim UI dari minggu yang dibuka; bila tidak dikirim, server memakai minggu berjalan).
+- `PATCH /api/jadwal/{id}` — ubah jadwal; mengganti hari pada jadwal spesifik hanya menggeser tanggal dalam minggu yang sama.
+- `DELETE /api/jadwal/{id}` — hapus jadwal milik user.
+- `POST /api/jadwal/sync-slcm` — tarik jadwal berulang dari SLCM UI (baris manual tidak disentuh).
+
 ## Environment Variables
 
 ### Frontend (Vercel)

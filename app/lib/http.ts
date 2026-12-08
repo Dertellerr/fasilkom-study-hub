@@ -30,8 +30,9 @@ async function errorFrom(res: Response): Promise<ApiError> {
     } else if (res.status === 404 && typeof detail === "string") {
       // Rute tidak dikenal FastAPI: backend yang berjalan masih kode lama.
       message =
-        "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, jalankan " +
-        "pip install -r backend/requirements.txt lalu nyalakan ulang backend.";
+        "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, pasang ulang " +
+        "dependensi backend (mis. uv pip install --python backend/.venv/Scripts/python.exe " +
+        "-r backend/requirements.txt) lalu nyalakan ulang backend (restart task STucil Backend).";
     }
   } catch {
     // Badan respons bukan JSON: pakai pesan umum.
