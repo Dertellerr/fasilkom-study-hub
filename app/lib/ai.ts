@@ -1,27 +1,4 @@
-import {
-  GoogleGenAI,
-  ThinkingLevel,
-  type Content,
-  type Part,
-} from "@google/genai";
-
-export const AI_MODEL = process.env.AI_MODEL || "gemini-4-hydrogen";
-const FALLBACK_MODEL = "gemini-3.1-flash-lite";
-
-let client: GoogleGenAI | null = null;
-function getClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new AiError(
-      "AI belum diatur. Isi GEMINI_API_KEY di file .env.local, lalu coba lagi.",
-      503,
-    );
-  }
-  return (client ??= new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-  }));
-}
+export const AI_MODEL = process.env.AI_MODEL || "openai/gpt-4o-mini";
 
 export class AiError extends Error {
   constructor(
@@ -32,55 +9,41 @@ export class AiError extends Error {
   }
 }
 
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "file"; file: { filename: string; file_data: string } };
+
 type Msg = {
   role: "user" | "assistant";
-  content: string | Part[];
+  content: string | ContentPart[];
 };
 
-const THINKING_MAP = {
-  low: ThinkingLevel.LOW,
-  medium: ThinkingLevel.MEDIUM,
-  high: ThinkingLevel.HIGH,
-} as const;
+const FALLBACK_MODELS = [
+  "openai/gpt-4o-mini",
+  "anthropic/claude-3.5-haiku",
+  "google/gemini-2.5-flash",
+];
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function isUnavailable(err: unknown): boolean {
-  const status = (err as { status?: number })?.status;
-  const msg = String((err as { message?: string })?.message ?? "");
-  return status === 503 || msg.includes("UNAVAILABLE");
-}
-
-function toGeminiSchema(
-  node: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(node)) {
-    if (k === "additionalProperties") continue;
-    if (k === "type" && typeof v === "string") {
-      out.type = v.toUpperCase();
-    } else if (k === "properties" && v && typeof v === "object") {
-      const props: Record<string, unknown> = {};
-      for (const [pk, pv] of Object.entries(
-        v as Record<string, Record<string, unknown>>,
-      )) {
-        props[pk] = toGeminiSchema(pv);
-      }
-      out.properties = props;
-    } else if (k === "items" && v && typeof v === "object") {
-      out.items = toGeminiSchema(v as Record<string, unknown>);
-    } else {
-      out[k] = v;
-    }
+function extractText(content: unknown): string {
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part) =>
+        part && typeof part === "object" && "text" in part
+          ? String((part as { text?: unknown }).text ?? "")
+          : "",
+      )
+      .join("")
+      .trim();
   }
-  return out;
+  return "";
 }
 
-export async function askGemini({
+export async function askOpenRouter({
   system,
   messages,
   schema,
-  effort,
+  maxTokens = 8000,
 }: {
   system: string;
   messages: Msg[];
@@ -88,98 +51,122 @@ export async function askGemini({
   effort?: "low" | "medium" | "high";
   maxTokens?: number;
 }): Promise<string> {
-  const contents: Content[] = messages.map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: typeof m.content === "string" ? [{ text: m.content }] : m.content,
-  }));
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) {
+    throw new AiError(
+      "AI belum diatur. Isi OPENROUTER_API_KEY di file .env.local, lalu coba lagi.",
+      503,
+    );
+  }
 
-  const callModel = async (model: string) => {
-    const res = await getClient().models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction: system,
-        ...(effort && model === AI_MODEL
-          ? { thinkingConfig: { thinkingLevel: THINKING_MAP[effort] } }
+  const isFree = AI_MODEL === "openrouter/free" || AI_MODEL.endsWith(":free");
+  const models = isFree
+    ? [AI_MODEL]
+    : [AI_MODEL, ...FALLBACK_MODELS.filter((m) => m !== AI_MODEL)];
+
+  let res: Response;
+  try {
+    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.PUBLIC_APP_URL || "http://localhost:3000",
+        "X-Title": "STucil",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        ...(models.length > 1 ? { models } : {}),
+        ...(isFree
+          ? { plugins: [{ id: "file-parser", pdf: { engine: "pdf-text" } }] }
           : {}),
+        max_tokens: maxTokens,
+        messages: [{ role: "system", content: system }, ...messages],
         ...(schema
           ? {
-              responseMimeType: "application/json",
-              responseSchema: toGeminiSchema(schema),
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "stucil_output",
+                  strict: true,
+                  schema,
+                },
+              },
             }
           : {}),
-      },
+      }),
     });
-    const text = (res.text ?? "").trim();
-    if (!text) throw new AiError("AI tidak memberi jawaban. Coba lagi.", 502);
-    return text;
-  };
-
-  try {
-    try {
-      return await callModel(AI_MODEL);
-    } catch (err) {
-      if (!isUnavailable(err)) throw err;
-      await sleep(1200);
-      try {
-        return await callModel(AI_MODEL);
-      } catch (err2) {
-        if (!isUnavailable(err2) || AI_MODEL === FALLBACK_MODEL) throw err2;
-        return await callModel(FALLBACK_MODEL);
-      }
-    }
   } catch (err) {
-    throw toAiError(err);
+    console.error("[ai] network error:", err);
+    throw new AiError(
+      "Tidak bisa menghubungi OpenRouter. Periksa koneksi internet.",
+      502,
+    );
   }
+
+  const rawText = await res.text();
+  if (!res.ok) {
+    console.error("[ai]", res.status, rawText);
+    if (res.status === 401 || res.status === 403) {
+      throw new AiError(
+        "API key OpenRouter tidak valid. Periksa OPENROUTER_API_KEY di .env.local.",
+        503,
+      );
+    }
+    if (res.status === 402) {
+      throw new AiError(
+        "Saldo / kredit OpenRouter habis. Isi kredit di openrouter.ai atau pakai AI_MODEL=openrouter/free.",
+        503,
+      );
+    }
+    if (res.status === 404) {
+      throw new AiError(
+        `Model "${AI_MODEL}" tidak ditemukan di OpenRouter. Periksa AI_MODEL di .env.local.`,
+        503,
+      );
+    }
+    if (res.status === 429) {
+      throw new AiError(
+        "AI sedang sibuk / rate limit tercapai. Tunggu sebentar lalu coba lagi.",
+        429,
+      );
+    }
+    throw new AiError("AI sedang bermasalah. Coba lagi nanti.", 502);
+  }
+
+  let data: { choices?: Array<{ message?: { content?: unknown } }> };
+  try {
+    data = JSON.parse(rawText) as typeof data;
+  } catch {
+    throw new AiError("Respons AI tidak valid. Coba lagi.", 502);
+  }
+
+  let text = extractText(data.choices?.[0]?.message?.content);
+  if (schema && text.startsWith("```")) {
+    text = text
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+  }
+  if (!text) throw new AiError("AI tidak memberi jawaban. Coba lagi.", 502);
+  return text;
 }
 
-// Alias agar route chat/rangkum/soal tetap kompatibel tanpa edit.
-export const askClaude = askGemini;
-
-function toAiError(err: unknown): AiError {
-  if (err instanceof AiError) return err;
-  const status = (err as { status?: number })?.status;
-  const msg = String((err as { message?: string })?.message ?? "");
-
-  if (
-    status === 401 ||
-    status === 403 ||
-    msg.includes("API_KEY_INVALID") ||
-    msg.includes("PERMISSION_DENIED")
-  ) {
-    return new AiError(
-      "API key Gemini tidak valid atau belum diatur. Periksa GEMINI_API_KEY di .env.local.",
-      503,
-    );
-  }
-  if (status === 404 || msg.includes("NOT_FOUND")) {
-    return new AiError(
-      `Model "${AI_MODEL}" tidak ditemukan. Periksa AI_MODEL di .env.local.`,
-      503,
-    );
-  }
-  if (status === 429 || msg.includes("RESOURCE_EXHAUSTED")) {
-    return new AiError(
-      "AI sedang sibuk / limit tercapai. Tunggu sebentar lalu coba lagi.",
-      429,
-    );
-  }
-  if (status === 503 || msg.includes("UNAVAILABLE")) {
-    return new AiError(
-      "Server AI sedang penuh sementara. Tunggu beberapa detik lalu coba lagi.",
-      503,
-    );
-  }
-  console.error("[ai]", status, msg);
-  return new AiError("AI sedang bermasalah. Coba lagi nanti.", 502);
-}
+// Alias agar chat/rangkum/soal tetap kompatibel tanpa edit.
+export const askClaude = askOpenRouter;
 
 export async function aiRoute(run: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await run());
   } catch (err) {
-    const e = toAiError(err);
-    return Response.json({ error: e.message }, { status: e.status });
+    if (err instanceof AiError) {
+      return Response.json({ error: err.message }, { status: err.status });
+    }
+    console.error("[ai]", err);
+    return Response.json(
+      { error: "AI sedang bermasalah. Coba lagi nanti." },
+      { status: 502 },
+    );
   }
 }
 

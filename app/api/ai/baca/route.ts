@@ -1,11 +1,11 @@
-import type { Part } from "@google/genai";
 import {
   AiError,
   PLAIN_TEXT_RULE,
   aiRoute,
-  askGemini,
+  askOpenRouter,
   clip,
   readBody,
+  type ContentPart,
 } from "../../../lib/ai";
 import { backendFetch } from "../../../lib/backend";
 
@@ -107,18 +107,21 @@ export async function POST(request: Request) {
         .join("\n");
 
     const read = (withPdf: boolean) => {
-      const parts: Part[] = [];
+      const parts: ContentPart[] = [];
       if (withPdf && pdf) {
         parts.push({
-          inlineData: { mimeType: "application/pdf", data: pdf },
+          type: "file",
+          file: {
+            filename: clip(src.file?.name, 200) || "materi.pdf",
+            file_data: `data:application/pdf;base64,${pdf}`,
+          },
         });
       }
-      parts.push({ text: instructions(withPdf) });
-      return askGemini({
+      parts.push({ type: "text", text: instructions(withPdf) });
+      return askOpenRouter({
         system,
         messages: [{ role: "user", content: parts }],
         schema: SCHEMA,
-        effort: "medium",
       });
     };
 
