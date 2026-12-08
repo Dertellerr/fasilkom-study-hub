@@ -1,16 +1,4 @@
-// Pemanggil Claude di sisi server (hanya dipakai oleh route di app/api/ai).
-//
-// Yang perlu diisi di .env.local (lalu simpan file; server dev memuat ulang otomatis):
-//   ANTHROPIC_API_KEY=sk-ant-...      kunci dari Claude Console
-//   AI_MODEL=claude-opus-5-5          opsional, model Claude yang dipakai
-// Atau jalankan `ant auth login` sekali di terminal sebagai ganti API key.
-
-import Anthropic from "@anthropic-ai/sdk";
-
-export const AI_MODEL = process.env.AI_MODEL || "claude-opus-5-5";
-
-let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic());
+export const AI_MODEL = process.env.AI_MODEL || "openai/gpt-4o-mini";
 
 export class AiError extends Error {
   constructor(
@@ -21,17 +9,41 @@ export class AiError extends Error {
   }
 }
 
-// Isi pesan boleh teks biasa atau blok (mis. dokumen PDF + teks).
-type Msg = Anthropic.Beta.BetaMessageParam;
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "file"; file: { filename: string; file_data: string } };
 
-// Satu permintaan ke Claude. Kalau `schema` diisi, jawabannya dijamin JSON
-// sesuai skema itu (structured outputs).
-export async function askClaude({
+type Msg = {
+  role: "user" | "assistant";
+  content: string | ContentPart[];
+};
+
+const FALLBACK_MODELS = [
+  "openai/gpt-4o-mini",
+  "anthropic/claude-3.5-haiku",
+  "google/gemini-2.5-flash",
+];
+
+function extractText(content: unknown): string {
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part) =>
+        part && typeof part === "object" && "text" in part
+          ? String((part as { text?: unknown }).text ?? "")
+          : "",
+      )
+      .join("")
+      .trim();
+  }
+  return "";
+}
+
+export async function askOpenRouter({
   system,
   messages,
   schema,
-  effort,
-  maxTokens = 16000,
+  maxTokens = 8000,
 }: {
   system: string;
   messages: Msg[];
@@ -39,77 +51,125 @@ export async function askClaude({
   effort?: "low" | "medium" | "high";
   maxTokens?: number;
 }): Promise<string> {
-  const outputConfig = {
-    ...(effort ? { effort } : {}),
-    ...(schema ? { format: { type: "json_schema" as const, schema } } : {}),
-  };
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) {
+    throw new AiError(
+      "AI belum diatur. Isi OPENROUTER_API_KEY di file .env.local, lalu coba lagi.",
+      503,
+    );
+  }
+
+  const isFree = AI_MODEL === "openrouter/free" || AI_MODEL.endsWith(":free");
+  const models = isFree
+    ? [AI_MODEL]
+    : [AI_MODEL, ...FALLBACK_MODELS.filter((m) => m !== AI_MODEL)];
+
+  let res: Response;
   try {
-    const res = await getClient().beta.messages.create({
-      model: AI_MODEL,
-      max_tokens: maxTokens,
-      // Kalau model utama sedang penuh, server Anthropic otomatis memakai
-      // model cadangan supaya permintaan tetap terjawab.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system,
-      messages,
-      ...(effort || schema ? { output_config: outputConfig } : {}),
+    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.PUBLIC_APP_URL || "http://localhost:3000",
+        "X-Title": "STucil",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        ...(models.length > 1 ? { models } : {}),
+        ...(isFree
+          ? { plugins: [{ id: "file-parser", pdf: { engine: "pdf-text" } }] }
+          : {}),
+        max_tokens: maxTokens,
+        messages: [{ role: "system", content: system }, ...messages],
+        ...(schema
+          ? {
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "stucil_output",
+                  strict: true,
+                  schema,
+                },
+              },
+            }
+          : {}),
+      }),
     });
-
-    if (res.stop_reason === "refusal") {
-      throw new AiError("AI tidak bisa membantu permintaan ini.", 422);
-    }
-    const text = res.content
-      .map((b) => (b.type === "text" ? b.text : ""))
-      .join("")
-      .trim();
-    if (!text) throw new AiError("AI tidak memberi jawaban. Coba lagi.", 502);
-    return text;
   } catch (err) {
-    throw toAiError(err);
-  }
-}
-
-function toAiError(err: unknown): AiError {
-  if (err instanceof AiError) return err;
-  if (
-    err instanceof Anthropic.CredentialsError ||
-    err instanceof Anthropic.AuthenticationError ||
-    err instanceof Anthropic.PermissionDeniedError
-  ) {
-    return new AiError(
-      "AI belum diatur. Isi ANTHROPIC_API_KEY di file .env.local (atau jalankan `ant auth login`), lalu coba lagi.",
-      503,
+    console.error("[ai] network error:", err);
+    throw new AiError(
+      "Tidak bisa menghubungi OpenRouter. Periksa koneksi internet.",
+      502,
     );
   }
-  if (err instanceof Anthropic.NotFoundError) {
-    return new AiError(
-      `Model "${AI_MODEL}" tidak ditemukan. Periksa AI_MODEL di .env.local.`,
-      503,
-    );
+
+  const rawText = await res.text();
+  if (!res.ok) {
+    console.error("[ai]", res.status, rawText);
+    if (res.status === 401 || res.status === 403) {
+      throw new AiError(
+        "API key OpenRouter tidak valid. Periksa OPENROUTER_API_KEY di .env.local.",
+        503,
+      );
+    }
+    if (res.status === 402) {
+      throw new AiError(
+        "Saldo / kredit OpenRouter habis. Isi kredit di openrouter.ai atau pakai AI_MODEL=openrouter/free.",
+        503,
+      );
+    }
+    if (res.status === 404) {
+      throw new AiError(
+        `Model "${AI_MODEL}" tidak ditemukan di OpenRouter. Periksa AI_MODEL di .env.local.`,
+        503,
+      );
+    }
+    if (res.status === 429) {
+      throw new AiError(
+        "AI sedang sibuk / rate limit tercapai. Tunggu sebentar lalu coba lagi.",
+        429,
+      );
+    }
+    throw new AiError("AI sedang bermasalah. Coba lagi nanti.", 502);
   }
-  if (err instanceof Anthropic.RateLimitError) {
-    return new AiError("AI sedang sibuk. Tunggu sebentar lalu coba lagi.", 429);
+
+  let data: { choices?: Array<{ message?: { content?: unknown } }> };
+  try {
+    data = JSON.parse(rawText) as typeof data;
+  } catch {
+    throw new AiError("Respons AI tidak valid. Coba lagi.", 502);
   }
-  if (err instanceof Anthropic.APIError) {
-    console.error("[ai]", err.status, err.message);
-    return new AiError("AI sedang bermasalah. Coba lagi nanti.", 502);
+
+  let text = extractText(data.choices?.[0]?.message?.content);
+  if (schema && text.startsWith("```")) {
+    text = text
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
   }
-  console.error("[ai]", err);
-  return new AiError("Tidak bisa menghubungi AI. Periksa koneksi internet.", 502);
+  if (!text) throw new AiError("AI tidak memberi jawaban. Coba lagi.", 502);
+  return text;
 }
 
-// Bungkus handler route: ubah AiError jadi respons JSON { error }.
+// Alias agar chat/rangkum/soal tetap kompatibel tanpa edit.
+export const askClaude = askOpenRouter;
+
 export async function aiRoute(run: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await run());
   } catch (err) {
-    const e = toAiError(err);
-    return Response.json({ error: e.message }, { status: e.status });
+    if (err instanceof AiError) {
+      return Response.json({ error: err.message }, { status: err.status });
+    }
+    console.error("[ai]", err);
+    return Response.json(
+      { error: "AI sedang bermasalah. Coba lagi nanti." },
+      { status: 502 },
+    );
   }
 }
 
-// Ambil body JSON dengan aman; body rusak dianggap permintaan salah.
 export async function readBody<T>(request: Request): Promise<T> {
   try {
     return (await request.json()) as T;
@@ -121,6 +181,5 @@ export async function readBody<T>(request: Request): Promise<T> {
 export const clip = (s: unknown, max: number) =>
   typeof s === "string" ? s.slice(0, max) : "";
 
-// Font piksel di aplikasi tidak punya simbol matematika khusus.
 export const PLAIN_TEXT_RULE =
   "Tulis hanya dengan huruf, angka, dan tanda baca biasa. Jangan pakai simbol khusus seperti akar, integral, panah, atau simbol logika; tulis dengan kata (mis. 'akar dari', 'integral', 'jika ... maka', 'dan', 'atau', 'bukan'). Pangkat boleh ditulis dengan ^ atau ² ³. Jangan pakai Markdown, LaTeX, atau tabel.";
