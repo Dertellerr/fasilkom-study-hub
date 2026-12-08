@@ -1,17 +1,94 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { loginHref } from "../auth";
+import { useAuth } from "../components/AuthProvider";
 import { ChipTabs } from "../components/Controls";
-import { COLOR, SCHEDULE } from "../data";
+import { apiUrl } from "../lib/api";
+import { COLOR } from "../data";
+import JadwalSyncModal, { type SyncInfo } from "./JadwalSyncModal";
+import ScheduleModal, {
+  type ScheduleDraft,
+  type ScheduleInitial,
+} from "./ScheduleModal";
 
 type Week = "-1" | "0" | "1";
 
+type ApiSchedule = {
+  id: number;
+  courseCode: string | null;
+  courseName: string;
+  className: string | null;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+  lecturer: string | null;
+  term: string | null;
+  source: "manual" | "slcm";
+  externalId: string | null;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ScheduleListResponse = {
+  ok: boolean;
+  schedules: ApiSchedule[];
+  lastSyncedAt: string | null;
+  term: string | null;
+  mock: boolean;
+};
+
+type ScheduleResponse = { ok: boolean; schedule: ApiSchedule };
+
+type SyncResponse = {
+  ok: boolean;
+  created: number;
+  updated: number;
+  deleted: number;
+  mock: boolean;
+  term: string | null;
+  lastSyncedAt: string | null;
+  schedules: ApiSchedule[];
+};
+
+type SyncNotice = { tone: "ok" | "mock" | "error"; text: string } | null;
+
+type FetchState = {
+  username: string;
+  schedules: ApiSchedule[];
+  lastSyncedAt: string | null;
+  term: string | null;
+  mock: boolean;
+  error: boolean;
+} | null;
+
+const DAYS = [
+  { day: 1, label: "SENIN", color: COLOR.peach },
+  { day: 2, label: "SELASA", color: COLOR.apricot },
+  { day: 3, label: "RABU", color: COLOR.tangerine },
+  { day: 4, label: "KAMIS", color: COLOR.orange },
+  { day: 5, label: "JUMAT", color: COLOR.peach },
+  { day: 6, label: "SABTU", color: COLOR.apricot },
+  { day: 7, label: "MINGGU", color: COLOR.tangerine },
+];
+
 const noop = () => () => {};
 
-const fmt = new Intl.DateTimeFormat("id-ID", {
+const fmtDate = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
   year: "numeric",
+});
+
+const fmtSync = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
 });
 
 // Senin sampai Jumat dari minggu ke-`offset` relatif terhadap hari ini.
@@ -21,11 +98,92 @@ function weekRange(today: Date, offset: number) {
   monday.setDate(today.getDate() - day + offset * 7);
   const friday = new Date(monday);
   friday.setDate(monday.getDate() + 4);
-  return `${fmt.format(monday)} – ${fmt.format(friday)}`;
+  return `${fmtDate.format(monday)} – ${fmtDate.format(friday)}`;
+}
+
+function displayTime(value: string): string {
+  return value.replace(":", ".");
+}
+
+function formatSync(value: string | null): string {
+  if (!value) return "BELUM PERNAH";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "BELUM PERNAH";
+  return fmtSync.format(date).toUpperCase();
+}
+
+function sortSchedules(items: ApiSchedule[]): ApiSchedule[] {
+  return [...items].sort(
+    (a, b) =>
+      a.dayOfWeek - b.dayOfWeek ||
+      a.startTime.localeCompare(b.startTime) ||
+      a.id - b.id,
+  );
+}
+
+async function readError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as {
+      detail?: { message?: unknown } | unknown[];
+    };
+    const detail = data.detail;
+    if (
+      detail &&
+      !Array.isArray(detail) &&
+      typeof detail.message === "string"
+    ) {
+      return detail.message;
+    }
+  } catch {
+    // Respons bukan JSON; pakai pesan umum di bawah.
+  }
+
+  if (response.status === 401) {
+    return "Sesi kamu berakhir. Muat ulang halaman lalu masuk lagi.";
+  }
+  if (response.status === 422) {
+    return "Periksa kembali isian jadwal.";
+  }
+
+  return `Permintaan belum bisa diproses (HTTP ${response.status}).`;
+}
+
+function buildSyncNotice(data: SyncResponse): SyncNotice {
+  const parts: string[] = [];
+  if (data.created > 0) parts.push(`${data.created} jadwal baru`);
+  if (data.updated > 0) parts.push(`${data.updated} diperbarui`);
+  if (data.deleted > 0) parts.push(`${data.deleted} dihapus`);
+
+  return {
+    tone: data.mock ? "mock" : "ok",
+    text: `SLCM: ${parts.length ? parts.join(", ") : "jadwal tidak berubah"}.${
+      data.mock ? " Data contoh (mode mock)." : ""
+    }`,
+  };
 }
 
 export default function KalenderWeek() {
+  const { user, loading } = useAuth();
   const [week, setWeek] = useState<Week>("0");
+  const [state, setState] = useState<FetchState>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<ScheduleInitial | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncInfo, setSyncInfo] = useState<SyncInfo | null>(null);
+  const [syncInfoLoading, setSyncInfoLoading] = useState(false);
+  const [syncInfoError, setSyncInfoError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<SyncNotice>(null);
+
   // Tanggal hari ini baru dibaca di browser (di server bernilai null)
   // supaya tidak berbeda dengan hasil render di server.
   const todayKey = useSyncExternalStore(
@@ -35,8 +193,268 @@ export default function KalenderWeek() {
   );
   const today = todayKey ? new Date(todayKey) : null;
 
+  useEffect(() => {
+    if (loading || !user) return;
+
+    const username = user.username;
+    let cancelled = false;
+
+    fetch(apiUrl("/jadwal"), {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()) as ScheduleListResponse;
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setState({
+            username,
+            schedules: sortSchedules(data.schedules),
+            lastSyncedAt: data.lastSyncedAt,
+            term: data.term,
+            mock: data.mock,
+            error: false,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({
+            username,
+            schedules: [],
+            lastSyncedAt: null,
+            term: null,
+            mock: false,
+            error: true,
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, loading, reloadKey]);
+
+  // Abaikan data lama saat akun berganti atau pengguna logout.
+  const current = user && state?.username === user.username ? state : null;
+  const schedules = current?.schedules ?? [];
+  const error = current?.error ?? false;
+  const pending = loading || (user !== null && current === null);
+
+  const visibleDays = DAYS.filter(
+    (day) =>
+      day.day <= 5 || schedules.some((item) => item.dayOfWeek === day.day),
+  );
+
+  function applySchedule(schedule: ApiSchedule) {
+    setState((previous) => {
+      if (!user) return previous;
+      if (previous && previous.username !== user.username) return previous;
+
+      const base = previous?.schedules ?? [];
+      const exists = base.some((item) => item.id === schedule.id);
+      const next = exists
+        ? base.map((item) => (item.id === schedule.id ? schedule : item))
+        : [...base, schedule];
+
+      return {
+        username: user.username,
+        schedules: sortSchedules(next),
+        lastSyncedAt: previous?.lastSyncedAt ?? null,
+        term: previous?.term ?? schedule.term,
+        mock: previous?.mock ?? false,
+        error: false,
+      };
+    });
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setModalError(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(schedule: ApiSchedule) {
+    setEditing({
+      id: schedule.id,
+      courseName: schedule.courseName,
+      courseCode: schedule.courseCode ?? "",
+      className: schedule.className ?? "",
+      dayOfWeek: schedule.dayOfWeek,
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      room: schedule.room ?? "",
+      lecturer: schedule.lecturer ?? "",
+      term: schedule.term ?? "",
+    });
+    setModalError(null);
+    setModalOpen(true);
+  }
+
+  async function handleSubmit(draft: ScheduleDraft) {
+    if (!user) return;
+
+    const id = editing?.id;
+    setSaving(true);
+    setModalError(null);
+
+    try {
+      const response = await fetch(
+        id ? apiUrl(`/jadwal/${id}`) : apiUrl("/jadwal"),
+        {
+          method: id ? "PATCH" : "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(draft),
+        },
+      );
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      const data = (await response.json()) as ScheduleResponse;
+      applySchedule(data.schedule);
+      setModalOpen(false);
+      setEditing(null);
+    } catch (caught) {
+      setModalError(
+        caught instanceof Error
+          ? caught.message
+          : "Jadwal belum bisa disimpan. Coba lagi.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(schedule: ApiSchedule) {
+    if (busyId !== null) return;
+
+    setBusyId(schedule.id);
+    setActionError(null);
+
+    try {
+      const response = await fetch(apiUrl(`/jadwal/${schedule.id}`), {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      setState((previous) => {
+        if (!user || previous?.username !== user.username) return previous;
+        return {
+          ...previous,
+          schedules: previous.schedules.filter(
+            (item) => item.id !== schedule.id,
+          ),
+        };
+      });
+      setConfirmDeleteId(null);
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error
+          ? caught.message
+          : "Jadwal belum bisa dihapus. Coba lagi.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSync(username: string, password: string) {
+    if (!user || !syncInfo) return;
+
+    setSyncing(true);
+    setSyncError(null);
+
+    try {
+      const response = await fetch(apiUrl("/jadwal/sync-slcm"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          syncInfo.requiresPassword ? { username, password } : {},
+        ),
+      });
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      const data = (await response.json()) as SyncResponse;
+      setState({
+        username: user.username,
+        schedules: sortSchedules(data.schedules),
+        lastSyncedAt: data.lastSyncedAt,
+        term: data.term,
+        mock: data.mock,
+        error: false,
+      });
+
+      setSyncOpen(false);
+      setSyncNotice(buildSyncNotice(data));
+    } catch (caught) {
+      setSyncError(
+        caught instanceof Error
+          ? caught.message
+          : "Sinkronisasi SLCM belum berhasil. Coba lagi.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function loadSyncInfo() {
+    setSyncInfoLoading(true);
+    setSyncInfoError(null);
+    setSyncInfo(null);
+
+    try {
+      const response = await fetch(apiUrl("/jadwal/sync-slcm"), {
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      if (!response.ok) throw new Error(await readError(response));
+
+      setSyncInfo((await response.json()) as SyncInfo);
+    } catch (caught) {
+      setSyncInfoError(
+        caught instanceof Error
+          ? caught.message
+          : "Mode sinkronisasi belum bisa dibaca.",
+      );
+    } finally {
+      setSyncInfoLoading(false);
+    }
+  }
+
+  function openSync() {
+    if (!user) return;
+
+    setSyncError(null);
+    setSyncNotice(null);
+    setSyncOpen(true);
+    void loadSyncInfo();
+  }
+
   return (
     <>
+      {!user && !loading && (
+        <section className="sp-card sp-card-paper sp-account-note">
+          <div className="sp-account-note-copy">
+            <p className="sp-account-note-title">SIMPAN JADWAL DI AKUNMU</p>
+            <p className="sp-card-sub">
+              Masuk dengan SSO UI supaya jadwal kuliah tersimpan per akun dan
+              bisa disinkronkan dari SLCM.
+            </p>
+          </div>
+          <Link href={loginHref("/kalender")} className="sp-btn sp-hot">
+            MASUK
+          </Link>
+        </section>
+      )}
+
       <div className="sp-row sp-row-tight">
         <ChipTabs
           label="Pilih minggu"
@@ -57,30 +475,231 @@ export default function KalenderWeek() {
         )}
       </div>
 
-      <div className="sp-grid sp-cols5">
-        {SCHEDULE.map((d) => (
-          <section key={d.day} className="sp-col">
-            <h2
-              className="sp-chip sp-fs22"
-              style={{ background: d.color, margin: 0 }}
+      <div className="sp-row">
+        <div className="sp-chips">
+          <span className="sp-chip sp-fs14">
+            TERAKHIR SYNC: {formatSync(current?.lastSyncedAt ?? null)}
+          </span>
+          {current?.term && (
+            <span className="sp-chip sp-fs14">{current.term}</span>
+          )}
+          {current?.mock && <span className="sp-chip sp-fs14">MODE MOCK</span>}
+        </div>
+        <div className="sp-spacer" />
+        <div className="sp-row sp-row-tight">
+          {loading ? (
+            <button
+              type="button"
+              className="sp-btn sp-btn-lg sp-white"
+              disabled
             >
-              {d.day}
-            </h2>
-            {d.classes.map((c) => (
-              <article key={c.time + c.matkul} className="sp-card">
-                <span
-                  className="sp-chip sp-fs14"
-                  style={{ background: d.color }}
-                >
-                  {c.time}
-                </span>
-                <h3 className="sp-card-title">{c.matkul}</h3>
-                <p className="sp-card-sub">{c.room}</p>
-              </article>
-            ))}
-          </section>
-        ))}
+              SINKRONKAN DARI SLCM
+            </button>
+          ) : user ? (
+            <button
+              type="button"
+              className="sp-btn sp-btn-lg sp-white"
+              onClick={openSync}
+              disabled={syncing}
+              title="Tarik jadwal dari SLCM UI"
+            >
+              SINKRONKAN DARI SLCM
+            </button>
+          ) : (
+            <Link
+              href={loginHref("/kalender")}
+              className="sp-btn sp-btn-lg sp-white"
+            >
+              SINKRONKAN DARI SLCM
+            </Link>
+          )}
+
+          {loading ? (
+            <button
+              type="button"
+              className="sp-btn sp-btn-lg sp-tangerine"
+              disabled
+            >
+              + TAMBAH JADWAL
+            </button>
+          ) : user ? (
+            <button
+              type="button"
+              className="sp-btn sp-btn-lg sp-tangerine"
+              onClick={openCreate}
+            >
+              + TAMBAH JADWAL
+            </button>
+          ) : (
+            <Link
+              href={loginHref("/kalender")}
+              className="sp-btn sp-btn-lg sp-tangerine"
+            >
+              + TAMBAH JADWAL
+            </Link>
+          )}
+        </div>
       </div>
+
+      {syncNotice && (
+        <div className="sp-sync-note" data-tone={syncNotice.tone} role="status">
+          <span>{syncNotice.text}</span>
+          <button
+            type="button"
+            className="sp-task-link"
+            onClick={() => setSyncNotice(null)}
+          >
+            TUTUP
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <p className="sp-modal-error" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {error && (
+        <p className="sp-empty" role="status">
+          Jadwal belum bisa dimuat.{" "}
+          <button
+            type="button"
+            className="sp-task-link"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            COBA LAGI
+          </button>
+        </p>
+      )}
+
+      {!error && current && schedules.length === 0 && (
+        <p className="sp-empty">
+          Belum ada jadwal. Tekan SINKRONKAN DARI SLCM atau tambahkan jadwal
+          manual.
+        </p>
+      )}
+
+      <div className="sp-grid sp-cols5">
+        {visibleDays.map((day) => {
+          const list = schedules.filter((item) => item.dayOfWeek === day.day);
+
+          return (
+            <section key={day.day} className="sp-col">
+              <h2
+                className="sp-chip sp-fs22"
+                style={{ background: day.color, margin: 0 }}
+              >
+                {day.label} ({list.length})
+              </h2>
+
+              {list.length === 0 && (
+                <p className="sp-empty">
+                  {pending ? "Memuat jadwal..." : "Tidak ada kelas."}
+                </p>
+              )}
+
+              {list.map((item) => (
+                <article key={item.id} className="sp-card">
+                  <div className="sp-task-head">
+                    <span
+                      className="sp-chip sp-fs14"
+                      style={{ background: day.color }}
+                    >
+                      {displayTime(item.startTime)}–{displayTime(item.endTime)}
+                    </span>
+                    <span className="sp-chip sp-fs13">
+                      {item.source === "slcm" ? "SLCM" : "MANUAL"}
+                    </span>
+                  </div>
+
+                  <h3 className="sp-card-title">{item.courseName}</h3>
+                  <p className="sp-card-sub">
+                    {[item.className, item.room].filter(Boolean).join(" · ") ||
+                      "Kelas dan ruang belum diisi"}
+                  </p>
+                  {item.lecturer && (
+                    <p className="sp-card-sub">{item.lecturer}</p>
+                  )}
+
+                  <div className="sp-task-actions">
+                    <button
+                      type="button"
+                      className="sp-task-link"
+                      onClick={() => openEdit(item)}
+                      disabled={busyId === item.id}
+                    >
+                      UBAH
+                    </button>
+
+                    <div className="sp-spacer" />
+
+                    {confirmDeleteId === item.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="sp-task-link sp-task-danger"
+                          onClick={() => void handleDelete(item)}
+                          disabled={busyId === item.id}
+                        >
+                          YAKIN?
+                        </button>
+                        <button
+                          type="button"
+                          className="sp-task-link"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          BATAL
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sp-task-link"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        disabled={busyId === item.id}
+                      >
+                        HAPUS
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+
+      {modalOpen && user && (
+        <ScheduleModal
+          initial={editing}
+          saving={saving}
+          error={modalError}
+          onClose={() => {
+            if (!saving) {
+              setModalOpen(false);
+              setEditing(null);
+            }
+          }}
+          onSubmit={(draft) => void handleSubmit(draft)}
+        />
+      )}
+
+      {syncOpen && user && (
+        <JadwalSyncModal
+          info={syncInfo}
+          infoLoading={syncInfoLoading}
+          infoError={syncInfoError}
+          syncing={syncing}
+          error={syncError}
+          defaultUsername={user.username}
+          onRetryInfo={() => void loadSyncInfo()}
+          onClose={() => {
+            if (!syncing) setSyncOpen(false);
+          }}
+          onSubmit={(username, password) => void handleSync(username, password)}
+        />
+      )}
     </>
   );
 }

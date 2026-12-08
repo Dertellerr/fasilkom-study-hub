@@ -25,7 +25,7 @@ export default function SubPage({
         </h1>
         <div className="sp-spacer" />
         <LockedLink href="/kalender" className="sp-btn sp-white">
-          KALENDER
+          JADWAL KULIAH
         </LockedLink>
         <AuthStatus variant="sub" />
       </header>
