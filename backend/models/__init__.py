@@ -9,6 +9,7 @@ from .gym import GymAttempt
 from .source import SourceGymSet, SourceItem
 from .jadwal import ScheduleItem, ScheduleSyncState
 from .materi import MateriItem
+from .scele_link import SceleLink
 from .task import Task
 from .user import UserProfile
 
@@ -20,6 +21,7 @@ __all__ = [
     "CatatanSticky",
     "GymAttempt",
     "MateriItem",
+    "SceleLink",
     "SourceGymSet",
     "SourceItem",
     "ScheduleItem",

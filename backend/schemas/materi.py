@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, field_validator
 
@@ -99,6 +100,65 @@ class MateriImportResult(ApiModel):
     imported: list[MateriOut] = Field(default_factory=list)
     failed: list[MateriImportFailure] = Field(default_factory=list)
     mock: bool = False
+
+
+class SceleLinkIn(ApiModel):
+    """Link halaman kursus SCELE untuk satu mata kuliah."""
+
+    matkul: str = Field(min_length=1, max_length=120)
+    url: str = Field(min_length=1, max_length=500)
+
+    @field_validator("matkul")
+    @classmethod
+    def clean_matkul(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Nama mata kuliah wajib diisi.")
+        return cleaned
+
+    @field_validator("url")
+    @classmethod
+    def http_url_only(cls, value: str) -> str:
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        # Hanya http(s): mencegah javascript:/data: masuk ke href.
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("URL harus diawali http:// atau https://.")
+        return cleaned
+
+
+class SceleLinkOut(ApiModel):
+    id: int
+    matkul: str
+    url: str
+    updated_at: datetime
+
+    @classmethod
+    def from_link(cls, link: object) -> "SceleLinkOut":
+        return cls(
+            id=int(getattr(link, "id")),
+            matkul=str(getattr(link, "matkul")),
+            url=str(getattr(link, "url")),
+            updated_at=_aware(getattr(link, "updated_at")),
+        )
+
+
+class SceleLinkSuggestion(ApiModel):
+    """Course SCELE yang ditemukan saat sync tapi belum disimpan sebagai link."""
+
+    matkul: str
+    url: str
+
+
+class SceleLinkList(ApiModel):
+    ok: bool = True
+    links: list[SceleLinkOut] = Field(default_factory=list)
+    suggestions: list[SceleLinkSuggestion] = Field(default_factory=list)
+
+
+class SceleLinkResult(ApiModel):
+    ok: bool = True
+    link: SceleLinkOut
 
 
 class MateriSyncResult(ApiModel):

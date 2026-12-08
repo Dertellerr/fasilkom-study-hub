@@ -18,6 +18,9 @@ from backend.schemas.materi import (
     MateriResult,
     MateriSyncResult,
     MateriUpdate,
+    SceleLinkIn,
+    SceleLinkList,
+    SceleLinkResult,
 )
 from backend.schemas.tasks import SceleSyncInfo, SceleSyncRequest
 from backend.services.materi import (
@@ -36,6 +39,13 @@ from backend.services.scele import (
     SceleError,
     SceleParseError,
     SceleUnavailableError,
+)
+from backend.services.scele_link import (
+    SceleLinkError,
+    create_link,
+    delete_link,
+    list_links,
+    update_link,
 )
 from backend.services.scele_materi import download_materi, fetch_materi, mock_materi
 
@@ -211,6 +221,55 @@ async def import_materi_endpoint(
         failed=failed + import_failed,
         mock=used_mock,
     )
+
+
+@router.get("/links", response_model=SceleLinkList)
+def get_links(
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> SceleLinkList:
+    """Link kursus SCELE per matkul milik akun ini + saran dari hasil sync."""
+
+    return list_links(session, user.username, settings.scele_base_url)
+
+
+@router.post("/links", response_model=SceleLinkResult, status_code=status.HTTP_201_CREATED)
+def post_link(
+    payload: SceleLinkIn,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> SceleLinkResult:
+    try:
+        return SceleLinkResult(link=create_link(session, user.username, payload))
+    except SceleLinkError as exc:
+        raise _error(exc.status_code, exc.code, exc.message) from None
+
+
+@router.put("/links/{link_id}", response_model=SceleLinkResult)
+def put_link(
+    link_id: int,
+    payload: SceleLinkIn,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> SceleLinkResult:
+    try:
+        return SceleLinkResult(link=update_link(session, user.username, link_id, payload))
+    except SceleLinkError as exc:
+        raise _error(exc.status_code, exc.code, exc.message) from None
+
+
+@router.delete("/links/{link_id}")
+def remove_link(
+    link_id: int,
+    user: UserProfile = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict[str, bool]:
+    try:
+        delete_link(session, user.username, link_id)
+    except SceleLinkError as exc:
+        raise _error(exc.status_code, exc.code, exc.message) from None
+    return {"ok": True}
 
 
 @router.get("", response_model=MateriList)

@@ -14,6 +14,7 @@ from backend.config import Settings, get_settings
 from backend.db import get_engine
 from backend.main import app
 from backend.models.materi import MateriItem
+from backend.models.scele_link import SceleLink
 from backend.routers import materi as materi_router
 from backend.services.scele import SceleAuthError
 from backend.services.scele_materi import (
@@ -271,6 +272,7 @@ def client():
         with TestClient(app) as test_client:
             with get_engine().begin() as connection:
                 connection.execute(delete(MateriItem))
+                connection.execute(delete(SceleLink))
             yield test_client
     finally:
         app.dependency_overrides.clear()
@@ -538,3 +540,73 @@ def test_import_failure_leaves_no_empty_source(
 
     assert body["imported"] == [] and len(body["failed"]) == 1
     assert len(client.get("/api/sources").json()["sources"]) == before
+
+
+def test_scele_links_crud_and_scope(client: TestClient) -> None:
+    assert client.get("/api/materi/links").status_code == 401
+    _login(client)
+    assert client.get("/api/materi/links").json() == {
+        "ok": True,
+        "links": [],
+        "suggestions": [],
+    }
+
+    created = client.post(
+        "/api/materi/links",
+        json={"matkul": "  Kalkulus   1 ", "url": "https://scele.cs.ui.ac.id/course/view.php?id=5"},
+    )
+    assert created.status_code == 201
+    link = created.json()["link"]
+    assert link["matkul"] == "Kalkulus 1"
+
+    duplicate = client.post(
+        "/api/materi/links",
+        json={"matkul": "kalkulus 1", "url": "https://scele.cs.ui.ac.id/course/view.php?id=6"},
+    )
+    assert duplicate.status_code == 409
+
+    for bad in ("javascript:alert(1)", "scele.cs.ui.ac.id", "ftp://x.test/a"):
+        response = client.post("/api/materi/links", json={"matkul": "PSD", "url": bad})
+        assert response.status_code == 422, bad
+
+    edited = client.put(
+        f"/api/materi/links/{link['id']}",
+        json={"matkul": "Kalkulus 1", "url": "https://scele.cs.ui.ac.id/course/view.php?id=9"},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["link"]["url"].endswith("id=9")
+
+    # Akun lain tidak melihat atau mengubah link ini.
+    client.post("/api/auth/logout")
+    _login(client, "siti.aminah")
+    assert client.get("/api/materi/links").json()["links"] == []
+    assert (
+        client.put(
+            f"/api/materi/links/{link['id']}",
+            json={"matkul": "X", "url": "https://x.test"},
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/materi/links/{link['id']}").status_code == 404
+
+    client.post("/api/auth/logout")
+    _login(client)
+    assert client.delete(f"/api/materi/links/{link['id']}").status_code == 200
+    assert client.get("/api/materi/links").json()["links"] == []
+
+
+def test_scele_links_suggest_synced_courses(client: TestClient) -> None:
+    _login(client)
+    items = client.post("/api/materi/sync-scele", json={}).json()["items"]
+    courses = {item["matkul"]: item["courseId"] for item in items}
+
+    listed = client.get("/api/materi/links").json()
+    suggested = {s["matkul"]: s["url"] for s in listed["suggestions"]}
+    assert set(suggested) == set(courses)
+    name, course_id = next(iter(courses.items()))
+    assert suggested[name].endswith(f"/course/view.php?id={course_id}")
+
+    client.post("/api/materi/links", json={"matkul": name, "url": suggested[name]})
+    after = client.get("/api/materi/links").json()
+    assert [link["matkul"] for link in after["links"]] == [name]
+    assert name not in {s["matkul"] for s in after["suggestions"]}

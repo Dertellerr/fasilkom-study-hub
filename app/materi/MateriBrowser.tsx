@@ -7,6 +7,7 @@ import { ChipSelect, ChipTabs } from "../components/Controls";
 import { COLOR, type Role } from "../data";
 import { ApiError, apiJson } from "../lib/http";
 import SyncModal, { type SyncInfo, type SyncMode } from "../tugas/SyncModal";
+import SceleLinks from "./SceleLinks";
 
 type Kind = "SLIDE" | "DOKUMEN" | "REKAMAN" | "LATIHAN" | "LINK" | "HALAMAN";
 
@@ -126,6 +127,7 @@ export default function MateriBrowser() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [modalKind, setModalKind] = useState<"sync" | "import">("sync");
+  const [linksKey, setLinksKey] = useState(0);
 
   useEffect(() => {
     if (loading || !user) return;
@@ -294,6 +296,7 @@ export default function MateriBrowser() {
       setData({ username: user.username, list: result });
       setLoadError(null);
       setMatkul("all");
+      setLinksKey((key) => key + 1);
       setSyncOpen(false);
       const parts = [
         `${result.courses} matkul dibaca`,
@@ -458,6 +461,8 @@ export default function MateriBrowser() {
           </button>
         </div>
       )}
+
+      {user && <SceleLinks username={user.username} refreshKey={linksKey} />}
 
       {pending ? (
         <p className="sp-empty">Memuat materi...</p>

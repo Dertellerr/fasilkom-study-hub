@@ -269,6 +269,9 @@ Endpoint:
 - `GET /api/materi/sync-scele` — mode sync (live/mock/fallback).
 - `POST /api/materi/sync-scele` — tarik seluruh materi dari SCELE.
 - `PATCH /api/materi/{id}` — `{ "done": true }` menandai sudah dipelajari.
+- `GET /api/materi/links` — link kursus SCELE per matkul milik akun + saran dari hasil sync
+- `POST /api/materi/links`, `PUT /api/materi/links/{id}` — `{ "matkul": "...", "url": "https://..." }` (hanya http/https)
+- `DELETE /api/materi/links/{id}`
 - `POST /api/materi/import` — `{ "ids": [..], "password": "..." }` (maks. 10)
   mengunduh materi terpilih dari SCELE lalu menyimpannya sebagai source
   `origin="scele"` di Source Terdahulu (tab **DARI SCELE**). Hanya berkas
