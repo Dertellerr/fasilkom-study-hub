@@ -5,6 +5,33 @@ Platform belajar mahasiswa Fasilkom UI. Frontend memakai Next.js App Router
 CAS SSO UI. Mode `mock` hanya tersedia sebagai opt-in pengembangan lokal dan
 tidak pernah aktif di produksi.
 
+## Latar Belakang Masalah & Sasaran Pengguna
+
+Mahasiswa Fasilkom UI (khususnya tingkat awal) harus berpindah-pindah antar banyak platform untuk kebutuhan kuliah sehari-hari: **SCELE** untuk tugas dan materi dosen/asdos, **SLCM** untuk jadwal kuliah, catatan pribadi yang tersebar, serta arsip soal terdahulu yang sulit dicari dan dilatih secara terstruktur.
+
+**STucil (Fasilkom Study Hub)** menyatukan seluruh kebutuhan belajar tersebut dalam satu portal dengan akun **SSO UI** yang sama:
+
+- **Tugas & Materi (Sync SCELE)** — menarik daftar assignment dan materi mata kuliah langsung dari SCELE ke papan progres.
+- **Kalender (Sync SLCM)** — menyinkronkan jadwal kuliah mingguan dari SLCM dan menambah jadwal kuis/acara manual.
+- **Catatan & Source Terdahulu** — menyimpan catatan per pertemuan, sticky note, serta berkas PDF/DOCX/PPTX yang teksnya diekstrak otomatis.
+- **Chat Panda & Gym** — asisten AI yang membaca materi Source dan menghasilkan latihan soal pilihan ganda interaktif beserta pelacakan streak dan akurasi.
+
+## Teknologi di Luar Materi Kelas & Alasan Pemilihan
+
+Proyek ini menggabungkan beberapa teknologi di luar materi dasar kelas:
+
+1. **Next.js (App Router, TypeScript, Tailwind CSS)** — dipakai untuk frontend agar halaman dapat dipecah per fitur secara modular, type-safe, dan memiliki `rewrites` `/api/*` agar request ke backend tetap same-origin.
+2. **FastAPI + SQLAlchemy (SQLite / PostgreSQL)** — dipakai sebagai REST API backend karena cepat, terstruktur dengan validasi skema Pydantic, serta mendukung ORM lintas database (SQLite untuk dev, PostgreSQL/Supabase untuk produksi).
+3. **Autentikasi CAS SSO UI + JWT HttpOnly** — dipilih agar mahasiswa cukup masuk dengan akun UI tanpa membuat akun baru, sementara sesi tersimpan aman di cookie `HttpOnly` bertanda tangan JWT.
+4. **Integrasi SCELE (`httpx` + `BeautifulSoup`) & SLCM (OAuth 2.0 PKCE Keycloak)** — menyinkronkan tugas, materi, dan jadwal kuliah asli dari sistem kampus langsung ke database pengguna.
+5. **Ekstraksi Dokumen (`pypdf` + XML parser) & OpenRouter AI (`json_schema`)** — mengekstrak isi berkas PDF/DOCX/PPTX di backend lalu memanfaatkannya untuk Chat Panda dan pembuatan soal Gym terstruktur dalam format JSON.
+
+## Tim Pengembang
+
+- **Dimas Pamungkas Mulyono**
+- **Cealsy Rachmania**
+- **Syamil Athaya Ramadhan**
+
 ## Arsitektur
 
 ```
