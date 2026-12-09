@@ -12,10 +12,14 @@ const pixel = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "STucil",
-  description: "Website belajar untuk mahasiswa Fasilkom UI",
+  title: "STucil — Fasilkom Study Hub",
+  description: "Platform belajar terintegrasi untuk mahasiswa Fasilkom UI",
+  openGraph: {
+    title: "STucil — Fasilkom Study Hub",
+    description: "Platform belajar terintegrasi untuk mahasiswa Fasilkom UI",
+    type: "website",
+  },
 };
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={pixel.variable}>
