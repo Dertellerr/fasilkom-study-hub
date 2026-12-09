@@ -193,7 +193,7 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
       if (!response.ok) {
         if (!data && response.status >= 500) {
           setMessage(
-            "Server backend belum menyala atau sedang bermasalah (port 8000).",
+            "Server autentikasi sedang tidak dapat dihubungi. Coba beberapa saat lagi.",
           );
           clearPassword();
           return;
