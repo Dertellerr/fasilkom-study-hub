@@ -4,7 +4,7 @@ import {
   AiError,
   PLAIN_TEXT_RULE,
   aiRoute,
-  askClaude,
+  askOpenRouter,
   clip,
   readBody,
 } from "../../../lib/ai";
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join("\n");
 
-    const text = await askClaude({
+    const text = await askOpenRouter({
       system,
       messages: [{ role: "user", content: prompt }],
       schema: SCHEMA,

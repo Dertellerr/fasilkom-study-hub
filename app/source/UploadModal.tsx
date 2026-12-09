@@ -1,7 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { ChipSelect, ChipTabs } from "../components/Controls";
 import { COLOR, FILE_COLOR } from "../data";
 import { createMatkul, type Matkul } from "../lib/catatan";
@@ -73,7 +79,13 @@ export default function UploadModal({
     }
     setError("");
     setFile(f);
-    if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 120));
+    if (!title.trim())
+      setTitle(
+        f.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[-_]+/g, " ")
+          .slice(0, 120),
+      );
   }
 
   function onDrop(e: DragEvent) {
@@ -137,7 +149,9 @@ export default function UploadModal({
         src = await uploadSourceFile(id, file, file.name);
       } catch (err) {
         setStep("");
-        return setError(`Source tersimpan, tapi berkas gagal diunggah: ${(err as Error).message}`);
+        return setError(
+          `Source tersimpan, tapi berkas gagal diunggah: ${(err as Error).message}`,
+        );
       }
     }
 
@@ -197,13 +211,19 @@ export default function UploadModal({
         >
           {file ? (
             <p>
-              <span className="sp-chip sp-fs14" style={{ background: FILE_COLOR[fileType] }}>
+              <span
+                className="sp-chip sp-fs14"
+                style={{ background: FILE_COLOR[fileType] }}
+              >
                 {fileType}
               </span>{" "}
               {file.name} · {formatSize(file.size)}
             </p>
           ) : (
-            <p>Seret berkas ke sini (PDF, DOCX, PPTX, ZIP, TXT · maks. 25 MB), atau</p>
+            <p>
+              Seret berkas ke sini (PDF, DOCX, PPTX, ZIP, TXT · maks. 25 MB),
+              atau
+            </p>
           )}
           <button
             type="button"
@@ -246,7 +266,10 @@ export default function UploadModal({
             <div className="sp-row sp-row-tight su-matkul">
               <ChipSelect
                 label="Mata kuliah"
-                options={catalog.map((m) => ({ value: String(m.id), label: m.name }))}
+                options={catalog.map((m) => ({
+                  value: String(m.id),
+                  label: m.name,
+                }))}
                 value={matkulId}
                 onChange={setMatkulId}
               />
@@ -297,7 +320,11 @@ export default function UploadModal({
                 }
               }}
             />
-            <button type="button" className="sp-btn sp-btn-sm sp-white" onClick={() => setNewMatkul(null)}>
+            <button
+              type="button"
+              className="sp-btn sp-btn-sm sp-white"
+              onClick={() => setNewMatkul(null)}
+            >
               BATAL
             </button>
             <button
@@ -338,8 +365,8 @@ export default function UploadModal({
           <span>
             <strong>Buatkan soal Gym otomatis dengan AI dari source ini</strong>
             <br />
-            Butuh kunci API Claude. Soal juga bisa dibuat nanti atau diimpor dari berkas JSON di
-            halaman source.
+            Butuh kunci API AI (OPENROUTER_API_KEY). Soal juga bisa dibuat nanti
+            atau diimpor dari berkas JSON di
           </span>
         </label>
 
@@ -367,7 +394,11 @@ export default function UploadModal({
             </button>
           )}
           <div className="sp-spacer" />
-          <button type="submit" className="sp-btn sp-btn-lg sp-hot" disabled={busy}>
+          <button
+            type="submit"
+            className="sp-btn sp-btn-lg sp-hot"
+            disabled={busy}
+          >
             {busy ? STEP_LABEL[step] : done ? "COBA LAGI >" : "UNGGAH >"}
           </button>
         </div>

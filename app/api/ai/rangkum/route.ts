@@ -1,5 +1,12 @@
 // Rangkum hasil latihan Gym: apa yang sudah dikuasai dan apa yang perlu dipelajari.
-import { AiError, PLAIN_TEXT_RULE, aiRoute, askClaude, clip, readBody } from "../../../lib/ai";
+import {
+  AiError,
+  PLAIN_TEXT_RULE,
+  aiRoute,
+  askOpenRouter,
+  clip,
+  readBody,
+} from "../../../lib/ai";
 
 type Item = {
   topic?: string;
@@ -16,12 +23,14 @@ const SCHEMA = {
   properties: {
     summary: {
       type: "string",
-      description: "Rangkuman 2-4 kalimat: yang sudah dikuasai, kesalahan utama, dan saran belajar",
+      description:
+        "Rangkuman 2-4 kalimat: yang sudah dikuasai, kesalahan utama, dan saran belajar",
     },
     weakTopics: {
       type: "array",
       items: { type: "string" },
-      description: "Paling banyak 3 sub-topik yang perlu dipelajari ulang, persis seperti nama topik di daftar",
+      description:
+        "Paling banyak 3 sub-topik yang perlu dipelajari ulang, persis seperti nama topik di daftar",
     },
   },
   required: ["summary", "weakTopics"],
@@ -32,14 +41,15 @@ export async function POST(request: Request) {
   return aiRoute(async () => {
     const body = await readBody<Body>(request);
     const items = (body.items ?? []).slice(0, 60);
-    if (items.length === 0) throw new AiError("Belum ada soal untuk dirangkum.", 400);
+    if (items.length === 0)
+      throw new AiError("Belum ada soal untuk dirangkum.", 400);
 
     const lines = items.map(
       (it, i) =>
         `${i + 1}. [${clip(it.topic, 60)}] ${clip(it.status, 10).toUpperCase()} | ${clip(it.text, 300).replace(/\s+/g, " ")} | jawaban kamu: ${clip(it.mine, 200) || "-"} | jawaban benar: ${clip(it.correct, 200)}`,
     );
 
-    const text = await askClaude({
+    const text = await askOpenRouter({
       system: [
         "Kamu adalah pelatih belajar yang ramah untuk mahasiswa Fasilkom semester 1.",
         "Bahasa Indonesia, menyemangati, langsung ke inti. Sapa mahasiswa dengan 'kamu'.",

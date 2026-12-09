@@ -1,9 +1,21 @@
 // Chat Panda tentang satu Source (panel kanan di halaman baca Source).
 // `notes` = catatan baca dari MULAI CHAT PANDA (app/api/ai/baca), jadi landasan jawaban.
-import { AiError, PLAIN_TEXT_RULE, aiRoute, askClaude, clip, readBody } from "../../../lib/ai";
+import {
+  AiError,
+  PLAIN_TEXT_RULE,
+  aiRoute,
+  askOpenRouter,
+  clip,
+  readBody,
+} from "../../../lib/ai";
 
 type Body = {
-  source?: { title?: string; matkul?: string; outline?: string[]; content?: string };
+  source?: {
+    title?: string;
+    matkul?: string;
+    outline?: string[];
+    content?: string;
+  };
   notes?: string;
   messages?: { role?: string; content?: string }[];
 };
@@ -14,11 +26,21 @@ export async function POST(request: Request) {
     const src = body.source ?? {};
     const messages = (body.messages ?? [])
       .slice(-12)
-      .filter((m) => (m.role === "user" || m.role === "assistant") && m.content?.trim())
-      .map((m) => ({ role: m.role as "user" | "assistant", content: clip(m.content, 4000) }));
+      .filter(
+        (m) =>
+          (m.role === "user" || m.role === "assistant") && m.content?.trim(),
+      )
+      .map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: clip(m.content, 4000),
+      }));
     // Sapaan pembuka Panda tidak dikirim: percakapan harus diawali pengguna.
     while (messages[0]?.role === "assistant") messages.shift();
-    if (messages.length === 0 || messages[0].role !== "user" || messages.at(-1)?.role !== "user") {
+    if (
+      messages.length === 0 ||
+      messages[0].role !== "user" ||
+      messages.at(-1)?.role !== "user"
+    ) {
       throw new AiError("Tulis pertanyaan dulu.", 400);
     }
 
@@ -43,7 +65,12 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join("\n");
 
-    const reply = await askClaude({ system, messages, effort: "low", maxTokens: 8000 });
+    const reply = await askOpenRouter({
+      system,
+      messages,
+      effort: "low",
+      maxTokens: 8000,
+    });
     return { reply };
   });
 }

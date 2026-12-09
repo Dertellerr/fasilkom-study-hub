@@ -152,9 +152,6 @@ export async function askOpenRouter({
   return text;
 }
 
-// Alias agar chat/rangkum/soal tetap kompatibel tanpa edit.
-export const askClaude = askOpenRouter;
-
 export async function aiRoute(run: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json(await run());
