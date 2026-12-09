@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiUrl } from "../lib/api";
 import { safeReturnTo, type AuthMode } from "../auth";
@@ -42,8 +37,7 @@ const CAS_ERRORS: Record<string, string> = {
     "SSO UI meminta verifikasi tambahan. Coba lewat jendela SSO.",
   sso_unavailable:
     "Server SSO UI tidak dapat dihubungi. Coba beberapa saat lagi.",
-  sso_failed:
-    "Login SSO gagal diproses. Coba lagi atau gunakan jendela SSO.",
+  sso_failed: "Login SSO gagal diproses. Coba lagi atau gunakan jendela SSO.",
   auth_unavailable: "Server autentikasi tidak dapat dihubungi.",
 };
 
@@ -192,11 +186,18 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
         }),
       });
 
-      const data = (await response.json().catch(() => null)) as
-        | LoginResponse
-        | null;
+      const data = (await response
+        .json()
+        .catch(() => null)) as LoginResponse | null;
 
       if (!response.ok) {
+        if (!data && response.status >= 500) {
+          setMessage(
+            "Server backend belum menyala atau sedang bermasalah (port 8000).",
+          );
+          clearPassword();
+          return;
+        }
         const info = errorDetails(
           data,
           isCas
@@ -234,37 +235,39 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
     }
   }
 
-  function openSsoPopup() {
+  async function openSsoPopup() {
     setMessage(null);
     setNeedsPopup(false);
-
     const width = 520;
     const height = 720;
-    const left = Math.max(
-      0,
-      window.screenX + (window.outerWidth - width) / 2,
-    );
-    const top = Math.max(
-      0,
-      window.screenY + (window.outerHeight - height) / 2,
-    );
+    const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+    const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
     const url = apiUrl(
       `/auth/cas/login?popup=1&returnTo=${encodeURIComponent(returnTo)}`,
     );
     const popup = window.open(
-      url,
+      "",
       "stucil-sso",
       `popup=yes,width=${width},height=${height},left=${left},top=${top}`,
     );
-
     if (!popup) {
       setMessage(
         "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.",
       );
       return;
     }
-
+    try {
+      const health = await fetch(apiUrl("/health"), { cache: "no-store" });
+      if (!health.ok) throw new Error("backend_down");
+    } catch {
+      popup.close();
+      setMessage(
+        "Server backend belum menyala (port 8000). Jalankan backend dulu lalu coba lagi.",
+      );
+      return;
+    }
     popupRef.current = popup;
+    popup.location.href = url;
     popup.focus();
     setPopupPending(true);
   }
@@ -362,7 +365,7 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
             <button
               type="button"
               className="sp-btn sp-paper sp-login-submit"
-              onClick={openSsoPopup}
+              onClick={() => void openSsoPopup()}
               disabled={submitting || popupPending}
             >
               {popupPending ? "MENUNGGU JENDELA SSO..." : "BUKA JENDELA SSO"}
@@ -370,8 +373,8 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
 
             {popupPending && (
               <p className="sp-hint" aria-live="polite">
-                Selesaikan login di jendela SSO. Jendela akan tertutup
-                otomatis setelah berhasil.
+                Selesaikan login di jendela SSO. Jendela akan tertutup otomatis
+                setelah berhasil.
               </p>
             )}
 
