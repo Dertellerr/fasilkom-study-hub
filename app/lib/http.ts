@@ -31,8 +31,7 @@ async function errorFrom(res: Response): Promise<ApiError> {
       // Rute tidak dikenal FastAPI: backend yang berjalan masih kode lama.
       message =
         "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, pasang ulang " +
-        "dependensi backend (mis. uv pip install --python backend/.venv/Scripts/python.exe " +
-        "-r backend/requirements.txt) lalu nyalakan ulang backend (restart task STucil Backend).";
+        "dependensi backend (`pip install -r backend/requirements.txt`) lalu nyalakan ulang uvicorn di port 8000.";
     }
   } catch {
     // Badan respons bukan JSON: pakai pesan umum.
@@ -40,18 +39,32 @@ async function errorFrom(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message);
 }
 
-export async function apiSend(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiSend(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { ...init, credentials: "include", cache: "no-store" });
+    res = await fetch(apiUrl(path), {
+      ...init,
+      credentials: "include",
+      cache: "no-store",
+    });
   } catch {
-    throw new ApiError(0, "Server tidak bisa dihubungi. Pastikan backend berjalan.");
+    throw new ApiError(
+      0,
+      "Server tidak bisa dihubungi. Pastikan backend berjalan.",
+    );
   }
   if (!res.ok) throw await errorFrom(res);
   return res;
 }
 
-export async function apiJson<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function apiJson<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
   const res = await apiSend(path, {
     method,
     headers:
@@ -64,7 +77,12 @@ export async function apiJson<T>(path: string, method = "GET", body?: unknown): 
 }
 
 // Kirim berkas sebagai body mentah; nama berkas di header X-File-Name.
-export async function apiUpload<T>(path: string, method: string, blob: Blob, name: string) {
+export async function apiUpload<T>(
+  path: string,
+  method: string,
+  blob: Blob,
+  name: string,
+) {
   const res = await apiSend(path, {
     method,
     headers: {
