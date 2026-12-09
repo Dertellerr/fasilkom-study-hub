@@ -48,15 +48,17 @@ backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 800
 Cek: <http://localhost:8000/api/health> dan <http://localhost:8000/docs>.
 Database SQLite development dibuat otomatis di `data/stucil.db`. Untuk
 membuatnya manual: `backend\.venv\Scripts\python.exe -m backend.db init`.
+**Menjalankan backend + frontend sekaligus (Windows, opsional):**
 
-**Backend+frontend selalu nyala di Windows (opsional).** Pasang Scheduled
+````powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1
 Task sekali saja agar keduanya otomatis jalan tiap login Windows, sembunyi
 di background (tanpa jendela terminal), restart sendiri bila crash, dan
 dipicu ulang tiap 1 menit sebagai jaring pengaman:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
-```
+````
 
 Log-nya ada di `backend/logs/backend-service.log` dan
 `backend/logs/frontend-service.log`. Untuk melepas:
@@ -87,8 +89,7 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
 if (-not (Test-Path backend/.env)) { Copy-Item backend\.env.example backend\.env }
 npm install
 if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
-powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
-```
+powershell -ExecutionPolicy Bypass -File scripts\start-dev.ps1
 
 Di luar Windows, jalankan dua terminal manual seperti langkah 1–2 di atas.
 Buka aplikasi lewat `http://localhost:3000` **persis** (bukan `127.0.0.1`):
@@ -126,8 +127,10 @@ dan sesi langsung diperbarui tanpa reload penuh.
 Daftarkan/whitelist service URL berikut di sisi SSO UI:
 
 ```
+
 https://<domain-frontend>/api/auth/cas/callback
-```
+
+````
 
 > **Produksi wajib HTTPS.** Username/password melewati backend, jadi
 > `PUBLIC_APP_URL` dan `CAS_URL` harus `https://`. Backend menolak start bila
@@ -149,7 +152,7 @@ Aktifkan secara eksplisit:
 ```env
 AUTH_MODE=mock
 NEXT_PUBLIC_AUTH_MODE=mock
-```
+````
 
 - Username contoh: `budi.santoso`.
 - Password apa pun yang tidak kosong.
@@ -284,29 +287,31 @@ Endpoint:
 
 ### Frontend (Vercel)
 
-| Variable | Contoh | Keterangan |
-| --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `/api` | Base URL REST dari browser. Biarkan `/api` agar lewat rewrite. |
-| `NEXT_PUBLIC_AUTH_MODE` | `cas` | Build-time; harus sama dengan `AUTH_MODE` backend. `mock` hanya untuk dev. |
-| `BACKEND_URL` | `https://stucil-api.up.railway.app` | Target rewrite server Next.js. Jangan diekspos ke client. |
+| Variable                | Contoh                              | Keterangan                                                                       |
+| ----------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`   | `/api`                              | Base URL REST dari browser. Biarkan `/api` agar lewat rewrite.                   |
+| `NEXT_PUBLIC_AUTH_MODE` | `cas`                               | Build-time; harus sama dengan `AUTH_MODE` backend. `mock` hanya untuk dev.       |
+| `BACKEND_URL`           | `https://stucil-api.up.railway.app` | Target rewrite server Next.js. Jangan diekspos ke client.                        |
+| `OPENROUTER_API_KEY`    | `sk-or-v1-...`                      | API key OpenRouter untuk fitur Baca PDF, Chat Panda, Rangkum, dan Buat Soal Gym. |
+| `AI_MODEL`              | `openai/gpt-4o-mini`                | Opsional; model OpenRouter yang dipakai (bisa `openrouter/free` untuk gratis).   |
 
 ### Backend (Railway/Render/Fly.io)
 
-| Variable | Contoh | Keterangan |
-| --- | --- | --- |
-| `AUTH_MODE` | `cas` | Default `cas`. `mock` hanya untuk dev dan ditolak di produksi. |
-| `SESSION_SECRET` | string acak ≥ 32 karakter | Wajib untuk produksi. |
-| `PUBLIC_APP_URL` | `https://stucil.vercel.app` | Origin frontend, dipakai untuk service URL CAS. |
-| `CAS_URL` | `https://sso.ui.ac.id/cas2` | Base URL CAS UI. |
-| `CAS_VERSION` | `2.0` | Sesuai referensi. |
-| `CAS_SERVICE_URL` | opsional | Override service URL callback. |
-| `CAS_RENEW` | `false` | `true` memaksa SSO UI meminta login ulang saat pengujian. |
-| `COOKIE_SECURE` | `true` | Otomatis true bila `PUBLIC_APP_URL` HTTPS. |
-| `CORS_ORIGINS` | `https://stucil.vercel.app` | Hanya perlu bila backend dipanggil langsung. |
-| `DATABASE_URL` | `postgresql://...` | Wajib PostgreSQL/Supabase di produksi. Default lokal SQLite. |
-| `DATABASE_AUTO_CREATE` | `true` | Buat tabel yang belum ada saat startup. |
-| `GYM_TIMEZONE` | `Asia/Jakarta` | Zona waktu batas minggu/streak Gym dan hitung mundur deadline Tugas. |
-| `ENVIRONMENT` | `production` | Mengaktifkan validasi secret dan database. |
+| Variable               | Contoh                      | Keterangan                                                           |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------- |
+| `AUTH_MODE`            | `cas`                       | Default `cas`. `mock` hanya untuk dev dan ditolak di produksi.       |
+| `SESSION_SECRET`       | string acak ≥ 32 karakter   | Wajib untuk produksi.                                                |
+| `PUBLIC_APP_URL`       | `https://stucil.vercel.app` | Origin frontend, dipakai untuk service URL CAS.                      |
+| `CAS_URL`              | `https://sso.ui.ac.id/cas2` | Base URL CAS UI.                                                     |
+| `CAS_VERSION`          | `2.0`                       | Sesuai referensi.                                                    |
+| `CAS_SERVICE_URL`      | opsional                    | Override service URL callback.                                       |
+| `CAS_RENEW`            | `false`                     | `true` memaksa SSO UI meminta login ulang saat pengujian.            |
+| `COOKIE_SECURE`        | `true`                      | Otomatis true bila `PUBLIC_APP_URL` HTTPS.                           |
+| `CORS_ORIGINS`         | `https://stucil.vercel.app` | Hanya perlu bila backend dipanggil langsung.                         |
+| `DATABASE_URL`         | `postgresql://...`          | Wajib PostgreSQL/Supabase di produksi. Default lokal SQLite.         |
+| `DATABASE_AUTO_CREATE` | `true`                      | Buat tabel yang belum ada saat startup.                              |
+| `GYM_TIMEZONE`         | `Asia/Jakarta`              | Zona waktu batas minggu/streak Gym dan hitung mundur deadline Tugas. |
+| `ENVIRONMENT`          | `production`                | Mengaktifkan validasi secret dan database.                           |
 
 Salin `backend/.env.example` dan `.env.example` sebagai titik awal.
 
