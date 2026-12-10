@@ -360,36 +360,45 @@ Tanpa `BACKEND_URL`, rewrite `/api/*` menuju `http://localhost:8000` dan Vercel
 membalas `404 DNS_HOSTNAME_RESOLVED_PRIVATE`; login SSO lalu gagal walau
 frontend sudah tampil normal.
 
-### Render (backend) + Supabase (PostgreSQL)
+### Railway (backend) + Supabase (PostgreSQL)
 
-1. Buat project di Supabase (region Singapore), lalu buka **Connect** dan salin
+Railway Free tidak memerlukan kartu kredit: $5 usage/bulan, 1 vCPU dan 0,5 GB
+RAM per service, dan service tidur setelah 5–10 menit idle lalu bangun saat
+request berikutnya.
+
+1. Buat project di Supabase (region Singapore), buka **Connect** dan salin
    **Session pooler** URI (IPv4, port `5432`), contoh
    `postgresql://postgres.PROJECT:PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`.
-   Hindari connection string "Direct" karena di free tier umumnya hanya IPv6
-   dan Render tidak punya jalur IPv6 keluar. `DATABASE_URL` wajib PostgreSQL
-   saat `ENVIRONMENT=production`.
-2. Render Dashboard → **New +** → **Blueprint** → pilih repo ini. `render.yaml`
-   sudah memuat build/start command serta env non-rahasia.
-3. Isi `DATABASE_URL` saat diminta. `SESSION_SECRET` dibuat otomatis oleh
-   Render (`generateValue`); ganti manual bila ingin nilai sendiri:
-   `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-4. Setelah deploy selesai, cek `https://<nama-service>.onrender.com/api/health`
-   harus mengembalikan `{"status":"ok","mode":"cas"}`. Login langsung ke
-   `<backend>/docs` untuk memastikan tidak ada error startup.
-5. Isi `BACKEND_URL` di Vercel dengan URL Render tersebut, lalu Redeploy.
-6. Daftarkan/whitelist service URL CAS di sisi SSO UI:
+   Hindari "Direct connection" yang di free tier umumnya hanya IPv6.
+   `DATABASE_URL` wajib PostgreSQL saat `ENVIRONMENT=production`.
+2. Railway → **New Project** → **Deploy from GitHub repo** → pilih repo ini.
+   Railway memakai `Dockerfile` di root repo dan membaca `railway.json`.
+3. Di tab **Variables**, isi:
+   - `DATABASE_URL` = URI Supabase di atas.
+   - `SESSION_SECRET` =
+     `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   - `ENVIRONMENT=production`, `AUTH_MODE=cas`.
+   - `PUBLIC_APP_URL=https://<domain-frontend>`.
+   - `CAS_URL=https://sso.ui.ac.id/cas2`, `CAS_VERSION=2.0`.
+   - `COOKIE_SECURE=true`, `CORS_ORIGINS=https://<domain-frontend>`.
+   - `SCELE_MODE=live`, `SLCM_MODE=live`, `GYM_TIMEZONE=Asia/Jakarta`.
+   - `DATABASE_AUTO_CREATE=true`.
+4. Settings → Networking → **Generate Domain**.
+5. Cek `https://<service>.up.railway.app/api/health` harus mengembalikan
+   `{"status":"ok","mode":"cas"}`, dan `/docs` bisa dibuka.
+6. Isi `BACKEND_URL` di Vercel dengan URL Railway tersebut, lalu Redeploy.
+7. Daftarkan/whitelist service URL CAS di sisi SSO UI:
    `https://<domain-frontend>/api/auth/cas/callback`.
 
 Backend harus dijalankan dari **root repo** (bukan `backend/`) karena kode
-memakai import `backend.*`. Free instance Render tidur setelah idle; request
-pertama bisa lambat 30–60 detik.
+memakai import `backend.*`. Image Docker sudah menangani ini.
 
-### Railway / Fly.io (alternatif backend)
+### Host lain
 
-1. Root directory: root repo; build `pip install -r backend/requirements.txt`.
-2. Start: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
-3. Env sama seperti `render.yaml`, ditambah `DATABASE_URL` PostgreSQL.
-4. Whitelist service URL CAS seperti langkah Render di atas.
+Render (beberapa akun diminta verifikasi kartu), Fly.io, dsb. bisa dipakai
+dengan setelan yang sama: build `pip install -r backend/requirements.txt`,
+start `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, lalu isi env
+seperti daftar di langkah Railway.
 
 ## Keamanan
 
