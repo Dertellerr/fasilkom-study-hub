@@ -194,12 +194,27 @@ def get_session() -> Generator[Session, None, None]:
         session.close()
 
 
-def _connection_hint(exc: Exception) -> str | None:
+def _connection_hint(exc: Exception, database_url: str) -> str | None:
     """Terjemahkan error driver menjadi petunjuk yang bisa ditindak."""
 
     lowered = " ".join(str(exc).split()).lower()
     hints: list[str] = []
 
+    if "could not parse" in lowered:
+        if '"' in database_url or "'" in database_url:
+            hints.append("Hapus tanda kutip di awal/akhir DATABASE_URL.")
+        if database_url.lower().startswith("database_url"):
+            hints.append("Hapus awalan `DATABASE_URL=`; isi variabel hanya URL-nya.")
+        if "://" not in database_url:
+            hints.append(
+                "Nilai harus dimulai dengan `postgresql://` (atau `postgres://`)."
+            )
+        if any(char in database_url for char in "\n\r\t"):
+            hints.append("Hapus baris baru/tab di dalam nilai.")
+        if "@" in database_url and database_url.count("@") > 1:
+            hints.append(
+                "Ada lebih dari satu `@`; URL-encode `@` di password menjadi `%40`."
+            )
     if "could not translate host name" in lowered or "name or service not known" in lowered:
         hints.append(
             "Host database tidak dikenali; periksa ejaan host/region pada DATABASE_URL."
@@ -247,7 +262,7 @@ def check_database(settings: Settings | None = None) -> tuple[bool, str | None]:
         return True, None
     except Exception as exc:  # noqa: BLE001 - hasilnya diteruskan ke log/health
         detail = " ".join(str(exc).split())[:300] or "Koneksi database gagal."
-        hint = _connection_hint(exc)
+        hint = _connection_hint(exc, settings.database_url)
         if hint:
             detail = f"{detail} | Petunjuk: {hint}"
         return False, detail

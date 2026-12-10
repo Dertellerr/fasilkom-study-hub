@@ -413,7 +413,13 @@ backend\.venv\Scripts\python.exe -m backend.db check
 
 Penyebab umum: memakai **Direct connection** (IPv6-only) alih-alih **Session
 pooler** (IPv4, port 5432), password mengandung karakter khusus yang belum
-di-URL-encode, atau nilai ditempel dengan tanda kutip/spasi.
+di-URL-encode, nilai ditempel dengan tanda kutip/awalan `DATABASE_URL=`, atau
+kehilangan awalan `postgresql://`. Isi kolom value di Railway hanya dengan
+URL-nya, contoh:
+
+```
+postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+```
 
 ### Host lain
 

@@ -109,7 +109,20 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def strip_database_url(cls, value: str) -> str:
-        return value.strip()
+        """Toleransi salah tempel: kutip, awalan `DATABASE_URL=`, baris baru."""
+
+        cleaned = value.strip()
+        for _ in range(3):
+            changed = False
+            if cleaned.lower().startswith("database_url="):
+                cleaned = cleaned.split("=", 1)[1].strip()
+                changed = True
+            if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in "\"'":
+                cleaned = cleaned[1:-1].strip()
+                changed = True
+            if not changed:
+                break
+        return cleaned.replace("\r", "").replace("\n", "").replace("\t", "")
 
     @field_validator("gym_timezone")
     @classmethod
