@@ -1,0 +1,48 @@
+# Blueprint deploy backend FastAPI STucil ke Render.
+# Render Dashboard -> New + -> Blueprint -> pilih repo ini -> Apply.
+#
+# SESSION_SECRET dibuat otomatis oleh Render; DATABASE_URL diisi manual
+# (prompt) saat blueprint dibuat.
+services:
+  - type: web
+    name: stucil-api
+    runtime: python
+    plan: free
+    region: singapore
+    # Backend dijalankan dari root repo (bukan backend/) karena kode memakai
+    # import `backend.*`.
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTH_MODE
+        value: cas
+      # Ganti bila domain frontend berubah.
+      - key: PUBLIC_APP_URL
+        value: https://fasilkom-study-hub.vercel.app
+      - key: CAS_URL
+        value: https://sso.ui.ac.id/cas2
+      - key: CAS_VERSION
+        value: "2.0"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://fasilkom-study-hub.vercel.app
+      - key: SCELE_MODE
+        value: live
+      - key: SLCM_MODE
+        value: live
+      - key: GYM_TIMEZONE
+        value: Asia/Jakarta
+      - key: DATABASE_AUTO_CREATE
+        value: "true"
+      # Diisi manual di dashboard Render saat Apply.
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

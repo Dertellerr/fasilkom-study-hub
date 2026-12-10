@@ -30,8 +30,10 @@ async function errorFrom(res: Response): Promise<ApiError> {
     } else if (res.status === 404 && typeof detail === "string") {
       // Rute tidak dikenal FastAPI: backend yang berjalan masih kode lama.
       message =
-        "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, pasang ulang " +
-        "dependensi backend (`pip install -r backend/requirements.txt`) lalu nyalakan ulang uvicorn di port 8000.";
+        process.env.NODE_ENV === "development"
+          ? "Fitur ini belum ada di backend yang sedang berjalan. Setelah git pull, pasang ulang " +
+            "dependensi backend (`pip install -r backend/requirements.txt`) lalu nyalakan ulang uvicorn di port 8000."
+          : "Fitur ini belum ada di backend yang sedang berjalan. Coba lagi beberapa saat lagi.";
     }
   } catch {
     // Badan respons bukan JSON: pakai pesan umum.

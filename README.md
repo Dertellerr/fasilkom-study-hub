@@ -346,21 +346,50 @@ Salin `backend/.env.example` dan `.env.example` sebagai titik awal.
 
 ### Vercel (frontend)
 
-1. Import repo, framework Next.js.
-2. Set `BACKEND_URL`, `NEXT_PUBLIC_API_URL=/api`, dan
-   `NEXT_PUBLIC_AUTH_MODE=cas` pada Environment Variables.
-3. Deploy. Rewrite `/api/*` akan meneruskan request ke backend.
+1. Import repo. **Framework Preset wajib `Next.js`** — bila tertinggal di
+   `Other`, Vercel hanya mempublikasikan isi `public/` dan semua route
+   (termasuk `/`) dibalas 404 `NOT_FOUND` meski deployment berstatus Ready.
+2. Root Directory: root repo. Build/Output/Install Command: biarkan default
+   (`next build`, `.next`, `npm install`).
+3. Set Environment Variables: `BACKEND_URL=https://<domain-backend>`,
+   `NEXT_PUBLIC_API_URL=/api`, dan `NEXT_PUBLIC_AUTH_MODE=cas`.
+4. Deploy. `BACKEND_URL` dibaca saat build oleh `next.config.ts`, jadi setiap
+   kali nilainya berubah lakukan Redeploy tanpa build cache.
 
-### Railway / Render / Fly.io (backend)
+Tanpa `BACKEND_URL`, rewrite `/api/*` menuju `http://localhost:8000` dan Vercel
+membalas `404 DNS_HOSTNAME_RESOLVED_PRIVATE`; login SSO lalu gagal walau
+frontend sudah tampil normal.
 
-1. Root directory: `backend`.
-2. Build: `pip install -r requirements.txt`.
-3. Start: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT` dari root repo
-   (sesuaikan bila root directory diatur ke `backend`: gunakan
-   `uvicorn main:app --host 0.0.0.0 --port $PORT`).
-4. Set environment backend, lalu deploy.
-5. Pastikan `PUBLIC_APP_URL` sama persis dengan origin frontend dan service
-   callback sudah di-whitelist SSO UI.
+### Render (backend) + Supabase (PostgreSQL)
+
+1. Buat project di Supabase (region Singapore), lalu buka **Connect** dan salin
+   **Session pooler** URI (IPv4, port `5432`), contoh
+   `postgresql://postgres.PROJECT:PASSWORD@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`.
+   Hindari connection string "Direct" karena di free tier umumnya hanya IPv6
+   dan Render tidak punya jalur IPv6 keluar. `DATABASE_URL` wajib PostgreSQL
+   saat `ENVIRONMENT=production`.
+2. Render Dashboard → **New +** → **Blueprint** → pilih repo ini. `render.yaml`
+   sudah memuat build/start command serta env non-rahasia.
+3. Isi `DATABASE_URL` saat diminta. `SESSION_SECRET` dibuat otomatis oleh
+   Render (`generateValue`); ganti manual bila ingin nilai sendiri:
+   `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+4. Setelah deploy selesai, cek `https://<nama-service>.onrender.com/api/health`
+   harus mengembalikan `{"status":"ok","mode":"cas"}`. Login langsung ke
+   `<backend>/docs` untuk memastikan tidak ada error startup.
+5. Isi `BACKEND_URL` di Vercel dengan URL Render tersebut, lalu Redeploy.
+6. Daftarkan/whitelist service URL CAS di sisi SSO UI:
+   `https://<domain-frontend>/api/auth/cas/callback`.
+
+Backend harus dijalankan dari **root repo** (bukan `backend/`) karena kode
+memakai import `backend.*`. Free instance Render tidur setelah idle; request
+pertama bisa lambat 30–60 detik.
+
+### Railway / Fly.io (alternatif backend)
+
+1. Root directory: root repo; build `pip install -r backend/requirements.txt`.
+2. Start: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`.
+3. Env sama seperti `render.yaml`, ditambah `DATABASE_URL` PostgreSQL.
+4. Whitelist service URL CAS seperti langkah Render di atas.
 
 ## Keamanan
 

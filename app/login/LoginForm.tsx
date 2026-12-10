@@ -262,7 +262,9 @@ export default function LoginForm({ initialMode }: { initialMode: AuthMode }) {
     } catch {
       popup.close();
       setMessage(
-        "Server backend belum menyala (port 8000). Jalankan backend dulu lalu coba lagi.",
+        process.env.NODE_ENV === "development"
+          ? "Server backend belum menyala (port 8000). Jalankan backend dulu lalu coba lagi."
+          : "Server autentikasi tidak dapat dihubungi. Coba lagi beberapa saat lagi.",
       );
       return;
     }
