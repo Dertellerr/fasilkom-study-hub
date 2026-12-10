@@ -79,6 +79,8 @@ def create_db_engine(settings: Settings) -> Engine:
     else:
         # Supabase/pooler bisa menutup koneksi idle; pre_ping + recycle aman.
         kwargs["pool_recycle"] = 300
+        # Jangan menggantung lama bila database tidak terjangkau.
+        kwargs["connect_args"] = {"connect_timeout": 10}
 
     return create_engine(url, **kwargs)
 
@@ -192,18 +194,85 @@ def get_session() -> Generator[Session, None, None]:
         session.close()
 
 
+def _connection_hint(exc: Exception) -> str | None:
+    """Terjemahkan error driver menjadi petunjuk yang bisa ditindak."""
+
+    lowered = " ".join(str(exc).split()).lower()
+    hints: list[str] = []
+
+    if "could not translate host name" in lowered or "name or service not known" in lowered:
+        hints.append(
+            "Host database tidak dikenali; periksa ejaan host/region pada DATABASE_URL."
+        )
+    if "getaddrinfo" in lowered or "name resolution" in lowered or "failed to resolve" in lowered:
+        hints.append(
+            "Host database tidak bisa di-resolve; periksa ejaan host/region pada DATABASE_URL."
+        )
+    if "tenant or user not found" in lowered:
+        hints.append(
+            "Username pooler Supabase harus berbentuk `postgres.<project-ref>`."
+        )
+    if "password authentication failed" in lowered:
+        hints.append(
+            "Password salah; URL-encode karakter khusus (@, :, /, #, ?) "
+            "atau reset password di Supabase."
+        )
+    if "network is unreachable" in lowered or "connection timed out" in lowered:
+        hints.append(
+            "Host tidak terjangkau; pakai Session pooler IPv4 (port 5432), "
+            "bukan Direct connection yang IPv6-only."
+        )
+    if "prepared statement" in lowered or "bind message" in lowered:
+        hints.append(
+            "Pakai Session pooler (port 5432), bukan Transaction pooler (port 6543)."
+        )
+    if "could not parse" in lowered or "invalid dsn" in lowered:
+        hints.append(
+            "Format DATABASE_URL tidak valid; hapus tanda kutip, spasi, "
+            "atau baris baru di sekitarnya."
+        )
+    if "ssl" in lowered:
+        hints.append("Tambahkan `?sslmode=require` di akhir DATABASE_URL.")
+
+    return " ".join(hints) if hints else None
+
+
+def check_database(settings: Settings | None = None) -> tuple[bool, str | None]:
+    """Tes koneksi database tanpa menghentikan service."""
+
+    settings = settings or get_settings()
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True, None
+    except Exception as exc:  # noqa: BLE001 - hasilnya diteruskan ke log/health
+        detail = " ".join(str(exc).split())[:300] or "Koneksi database gagal."
+        hint = _connection_hint(exc)
+        if hint:
+            detail = f"{detail} | Petunjuk: {hint}"
+        return False, detail
+
+
 def _main() -> None:
     parser = argparse.ArgumentParser(description="Utilitas database STucil")
     parser.add_argument(
         "command",
         nargs="?",
         default="init",
-        choices=["init"],
-        help="init = buat tabel yang belum ada (default)",
+        choices=["init", "check"],
+        help="init = buat tabel yang belum ada (default), check = tes DATABASE_URL",
     )
-    parser.parse_args()
+    args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO)
+    if args.command == "check":
+        ok, hint = check_database()
+        if ok:
+            print("Koneksi database OK.")
+            return
+        print(f"Koneksi database GAGAL: {hint}")
+        raise SystemExit(1)
+
     init_db()
     print("Skema database siap.")
 

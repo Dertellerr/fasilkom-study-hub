@@ -393,6 +393,28 @@ request berikutnya.
 Backend harus dijalankan dari **root repo** (bukan `backend/`) karena kode
 memakai import `backend.*`. Image Docker sudah menangani ini.
 
+#### Troubleshooting database di Railway
+
+Service crash berulang saat startup hampir selalu berarti `DATABASE_URL` gagal
+dihubungi. Sejak perbaikan ini, service tetap hidup walau database gagal dan
+statusnya bisa dilihat tanpa membuka log:
+
+- `GET /api/health` → `{"status":"ok","mode":"cas","database":"ok"}`; nilai
+  `database` menjadi `error` bila koneksi gagal.
+- `GET /api/health/db` → `200` bila sehat, `503` berisi detail error dan
+  petunjuk perbaikannya.
+
+Uji connection string yang sama dari laptop sebelum redeploy:
+
+```powershell
+$env:DATABASE_URL = "postgresql://..."
+backend\.venv\Scripts\python.exe -m backend.db check
+```
+
+Penyebab umum: memakai **Direct connection** (IPv6-only) alih-alih **Session
+pooler** (IPv4, port 5432), password mengandung karakter khusus yang belum
+di-URL-encode, atau nilai ditempel dengan tanda kutip/spasi.
+
 ### Host lain
 
 Render (beberapa akun diminta verifikasi kartu), Fly.io, dsb. bisa dipakai

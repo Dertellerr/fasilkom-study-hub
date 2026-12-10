@@ -53,7 +53,14 @@ if settings.session_secret == DEFAULT_DEV_SECRET and not settings.is_production:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.database_auto_create:
-        init_db()
+        try:
+            init_db()
+        except Exception:  # noqa: BLE001 - jangan crash-loop agar log terbaca
+            logger.exception(
+                "Gagal menyiapkan database. Service tetap dijalankan supaya log "
+                "bisa dibaca; perbaiki DATABASE_URL lalu redeploy. Diagnosis "
+                "lokal: `python -m backend.db check`, lalu cek /api/health/db."
+            )
     yield
 
 
